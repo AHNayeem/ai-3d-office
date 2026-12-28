@@ -386,6 +386,11 @@ The weather is a stored forecast that ends on 12 January 2027.
 
 The readings of the smart devices and the solar plant are samples, worked out from who is in which room, the settings, the time and the weather. No real device is connected yet. The switches in the page work on the 3D office and are saved.
 
+## Latest changes
+
+- 28 December 2026: the buttons next to the close button no longer touch it (Command panel, Settings).
+- 28 December 2026: accounts for several people, working at the same time, and the picture in the browser tab.
+
 ## For developers
 
 `app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Settings by environment: `PORT` (port), `OFFICE_DATA` (another data folder), `PUBLIC_PORT` (port of the login page, with `--login`), `OFFICE_NO_BROWSER=1` (does not open a browser), `OFFICE_BACKGROUND=1` (for a service: no browser, and it ends when `app.mjs` changes so that the service starts the new version).

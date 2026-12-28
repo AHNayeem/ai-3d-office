@@ -9,7 +9,7 @@ The same 3D office and dashboard as in Claude, with its own server and database 
 | | |
 |---|---|
 | Computer | Mac, Windows 10 or 11, or Linux. A server needs about 200 MB of free memory and 200 MB of disk space. |
-| Node.js | version 20 or newer, from https://nodejs.org (take the LTS version). Check it with `node -v`. |
+| Node.js | version 20 or newer, from https://nodejs.org (take the LTS version). Check it with `node -v`. On Linux the start file can download it for you. |
 | Browser | a current Chrome, Edge, Safari or Firefox. The 3D office is drawn on the computer that looks at it, so that one needs working graphics (WebGL). |
 | Internet | only for the texts written by AI. Everything else works offline. |
 | Git | only if you get the files with `git clone`. |
@@ -54,81 +54,112 @@ If Windows shows "Windows protected your PC", press **More info, Run anyway**, o
 
 **Start by itself:** press `Windows + R`, type `shell:startup` and press Enter. Put a shortcut to **Start Ascent Office.bat** in the folder that opens. The office then starts at every login, in a window that you can minimize. The two Auto Start files are only for a Mac.
 
+## Run it on Linux
+
+Open a terminal in the folder and run:
+
+    ./start-linux.sh
+
+If it says "Permission denied", run `chmod +x start-linux.sh` once. When Node.js is missing, the file offers to download it from nodejs.org into this folder (`.node`); nothing else on the computer changes. Then the office opens at http://localhost:4820. Keep the window open. Closing it stops the office.
+
+**By double-click:** many Linux desktops open such a file in a text editor instead of running it. Right-click it and choose **Run as a Program**, or run this once to get an icon named **AI 3D Office** in the application menu and on the desktop:
+
+    ./start-linux.sh icon
+
+| Command | What it does |
+|---|---|
+| `./start-linux.sh` | starts the office, or opens it if it is already running |
+| `./start-linux.sh on` | keeps it running in the background, also after a restart of the computer (uses pm2) |
+| `./start-linux.sh public` | the same, and opens it at the public IP address of a server, with a login page |
+| `./start-linux.sh login` | sets your own email and password for the login page, instead of the demo login |
+| `./start-linux.sh private` | closes the public address again |
+| `./start-linux.sh off` | stops the office and takes it out of pm2; the saved data stays |
+| `./start-linux.sh status` | says whether it is running, and at which address |
+| `./start-linux.sh icon` | makes the icon; do it again after moving the folder |
+
 ## Run it on a server
 
 These steps are for a Linux server such as Ubuntu that you can reach with SSH. Hosting that only serves files or short functions (GitHub Pages, Vercel, Netlify) does not fit: the office has to run all day and keeps its data on the disk.
 
-> **The office page has no login of its own.** Whoever can open it is the CEO and can change everything. For that reason it answers only on the server itself. Never open port 4820 in the firewall. Use one of the two safe ways in step 3.
+The office runs there with [pm2](https://pm2.keymetrics.io).
 
-**1. Install**
+**1. Get the files**
 
-Install Node.js 20 or newer (https://nodejs.org/en/download; the package that comes with your Linux may be too old, check with `node -v`). Then:
+Sign in to the server with SSH as a normal user who may use `sudo`, and run:
 
-    sudo useradd --system --create-home --home-dir /opt/office --shell /usr/sbin/nologin office
-    sudo -u office git clone https://github.com/AHNayeem/ai-3d-office.git /opt/office/app
+    git clone https://github.com/AHNayeem/ai-3d-office.git
+    cd ai-3d-office
 
-If the repository is private, GitHub asks for a sign-in here. You can also copy the folder to `/opt/office/app` with `scp` and give it to that user with `sudo chown -R office: /opt/office/app`.
+If the repository is private, GitHub asks for a sign-in here. You can also copy the folder to the server with `scp`.
 
-**2. Keep it running**
+**2. Start it at the public IP address**
 
-Create `/etc/systemd/system/office.service`. If `command -v node` shows another path, use that one.
+    ./start-linux.sh public
 
-```ini
-[Unit]
-Description=Navigate Group Canada office
-After=network-online.target
-Wants=network-online.target
+This gets Node.js and pm2 if they are missing, starts the office with pm2, makes it start again after a restart of the server, and opens it at
 
-[Service]
-User=office
-WorkingDirectory=/opt/office/app
-Environment=OFFICE_BACKGROUND=1
-ExecStart=/usr/bin/node app.mjs
-Restart=always
-RestartSec=3
-NoNewPrivileges=true
+    http://YOUR-PUBLIC-IP:4880
 
-[Install]
-WantedBy=multi-user.target
-```
+If it does not open there, allow **TCP port 4880** in the firewall of your hosting provider (called Security Group, Firewall or Network Rules). If the firewall `ufw` is on, the command offers to allow the port there. Another port: `PUBLIC_PORT=8080 ./start-linux.sh public`.
 
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now office
-    systemctl status office
-    journalctl -u office -f
+**3. Sign in**
 
-The office now runs all day, also with no page open, and starts again after a restart of the server. It always works on Dhaka time, whatever the time zone of the server is.
+At first the demo login works:
 
-**3. Open it safely**
+| | |
+|---|---|
+| Email | `demo@office.example` |
+| Password | `demo12345` |
 
-*Way A, only for you, nothing to set up.* On your own computer (Terminal on a Mac, PowerShell on Windows):
+> **Everybody can know the demo login, because it is written here.** Whoever uses it can see and change the office, the staff and the reports. Only the office key, the AI keys and the switches for other apps stay closed to it. Set your own login before you enter anything real:
 
-    ssh -N -L 4820:127.0.0.1:4820 you@your-server
+    ./start-linux.sh login
 
-Leave it running and open http://localhost:4820. If the office is also running on your own computer, stop that one first.
+It asks for your email and a password with at least 10 characters. The demo login then stops working, and everybody who was signed in has to sign in again. Run it again whenever you want to change the login or have forgotten the password. There is one login for the whole office, with the full rights of the CEO. After ten wrong passwords an address has to wait 15 minutes. "Remember me" keeps you signed in for 30 days, otherwise until the browser is closed, at most 12 hours. To sign out: **Dashboard, Connect your app, Sign out on this device**.
 
-*Way B, with your own domain, https and a password.* Point the domain to the server, open only ports 22, 80 and 443 in the firewall, and install Caddy (https://caddyserver.com/docs/install), which gets the https certificate by itself. Make a password hash with `caddy hash-password`, and write this in `/etc/caddy/Caddyfile` with your own domain, name and hash:
+The login page shows the name and the logo from **Settings, Company**.
+
+**4. Use a domain with https for daily work**
+
+At a plain IP address nothing is encrypted: on the way, others can read the password and the data. Browsers also do not allow the microphone there, so voice commands do not work. With a domain both are solved. Point the domain to the server, install Caddy (https://caddyserver.com/docs/install), which gets the https certificate by itself, and write this in `/etc/caddy/Caddyfile` with your own domain:
 
 ```
 office.example.com {
-    @people not path /mcp /mcp/* /api /api/*
-    basic_auth @people {
-        yourname PASTE_THE_HASH_HERE
-    }
-    reverse_proxy 127.0.0.1:4820 {
-        header_up Host localhost:4820
-        header_up -X-Forwarded-For
-    }
+    reverse_proxy 127.0.0.1:4880
 }
 ```
 
     sudo systemctl reload caddy
 
-(Caddy before version 2.8 writes `basicauth` instead of `basic_auth`.) Everybody with this password has the full rights of the CEO, because separate logins do not exist yet. Other apps do not need the password: they use `https://office.example.com/mcp` with the office key.
+Open ports 80 and 443 in the firewall and close 4880 there again. The office is then at `https://office.example.com` with the same login, and other apps use `https://office.example.com/mcp` with the office key.
 
-**4. Update it**
+**Without a public address:** start it with `./start-linux.sh on` instead. It then answers only on the server itself, without a login. To open it, run this on your own computer, leave it running and open http://localhost:4820:
 
-    cd /opt/office/app && sudo -u office git pull
+    ssh -N -L 4820:127.0.0.1:4820 you@your-server
+
+Never open port 4820 in the firewall.
+
+**pm2**
+
+| Command | What it does |
+|---|---|
+| `pm2 ls` | shows whether the office (`ai-3d-office`) is running |
+| `pm2 logs ai-3d-office` | shows its messages |
+| `pm2 restart ai-3d-office` | restarts it |
+| `pm2 stop ai-3d-office` | stops it until the next start |
+
+If you prefer to do everything with pm2 yourself:
+
+    npm install -g pm2
+    pm2 start ecosystem.config.cjs
+    pm2 save
+    pm2 startup
+
+The last command shows a line that you have to run once. For the public address run `node app.mjs --login demo` before the start, or `node app.mjs --login own` and type your email and your password, one line each. Always run one process, not the cluster mode, because the office keeps its data in files. It works on Dhaka time, whatever the time zone of the server is.
+
+**5. Update it**
+
+    cd ai-3d-office && git pull
 
 It restarts by itself within a few seconds. The `data/` folder is not touched.
 
@@ -138,7 +169,10 @@ It restarts by itself within a few seconds. The `data/` folder is not touched.
 |---|---|
 | `node` is not found, or "Node.js 20 or newer was not found" | Install Node.js from https://nodejs.org, close the window and start again. |
 | The address is not 4820 | The port was taken, so the office took the next free one. The window shows the address. A port of your own on a Mac or Linux: `PORT=5820 node app.mjs`; in Windows PowerShell: `$env:PORT=5820; node app.mjs`. |
-| "Open the office at http://localhost:4820" | You opened it under another name or address. Use exactly this one, or way A or B on a server. |
+| "Open the office at http://localhost:4820" | You opened it under another name or address. Use exactly this one. On a server run `./start-linux.sh public` and use port 4880. |
+| The public address does not open | Run `./start-linux.sh status`. If it shows the address, the port is still closed in the firewall of your hosting provider. |
+| You forgot the password of the login page | Run `./start-linux.sh login` on the server. |
+| "Too many attempts" on the login page | Wait 15 minutes, or run `pm2 restart ai-3d-office` on the server. |
 | The page is empty or the 3D view stays black | Update the browser and switch on hardware acceleration in its settings. |
 | Robots do not write anything | Add a key in **Settings, AI keys**. |
 
@@ -257,7 +291,7 @@ console.log(structuredContent);
 | `403`, "Open the office at http://localhost:4820" | The app calls the office under another name. Use exactly `127.0.0.1` or `localhost`. |
 | `429` | Too many wrong keys. Wait a minute. |
 | "Local address blocked" or similar in your app | Add `127.0.0.1` to its `MCP_ALLOWED_HOSTS`. |
-| The app is online, the office is at home | It cannot reach `127.0.0.1` on your computer. Put the office on a server (way B there) and use `https://your-domain/mcp`. |
+| The app is online, the office is at home | It cannot reach `127.0.0.1` on your computer. Put the office on a server and use `https://your-domain/mcp`, or for a trial `http://YOUR-PUBLIC-IP:4880/mcp`. |
 
 ### What an app can ask
 
@@ -285,7 +319,7 @@ All tools only read. Chats with employees and email addresses are not available 
 
 - On this computer: it works as it is.
 - On another computer in the same network: switch on "Allow apps on other computers in this network" and use the address shown there (port 4920). macOS may ask whether Node may accept connections. The traffic is not encrypted, so only do this on a network you trust.
-- Somewhere on the internet: this computer cannot be reached from there. Run the office on a server, see "Run it on a server", way B.
+- Somewhere on the internet: this computer cannot be reached from there. Run the office on a server, see [Run it on a server](#run-it-on-a-server). The page **Connect your app** then shows the right address. The key is not shown with the demo login.
 
 ## Your company
 
@@ -322,7 +356,7 @@ After a meeting the note taker shows how the notes go to everybody who was there
 
 ## Data
 
-Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`. Copy `data/` to make a backup. It holds the office key, AI keys, staff and chats, so it must not go to GitHub: `.gitignore` keeps it out. To move the office to another computer, stop it there, copy `data/` into the new folder and start it. This copy and the one in Claude do not exchange data.
+Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`, the login of the public address in `data/login.json` (the password only as a hash). Copy `data/` to make a backup. It holds the office key, AI keys, staff and chats, so it must not go to GitHub: `.gitignore` keeps it out. To move the office to another computer, stop it there, copy `data/` into the new folder and start it. This copy and the one in Claude do not exchange data.
 
 The weather is a stored forecast that ends on 12 January 2027.
 
@@ -330,6 +364,6 @@ The readings of the smart devices and the solar plant are samples, worked out fr
 
 ## For developers
 
-`app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Settings by environment: `PORT` (port), `OFFICE_DATA` (another data folder), `OFFICE_NO_BROWSER=1` (does not open a browser), `OFFICE_BACKGROUND=1` (for a service: no browser, and it ends when `app.mjs` changes so that the service starts the new version).
+`app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Settings by environment: `PORT` (port), `OFFICE_DATA` (another data folder), `PUBLIC_PORT` (port of the login page, with `--login`), `OFFICE_NO_BROWSER=1` (does not open a browser), `OFFICE_BACKGROUND=1` (for a service: no browser, and it ends when `app.mjs` changes so that the service starts the new version).
 
-Three.js (MIT), Anek Bangla (OFL) and Microsoft Rocketbox avatars (MIT) keep their licenses next to their files.
+Three.js (MIT), Anek Bangla and Poppins (OFL) and Microsoft Rocketbox avatars (MIT) keep their licenses next to their files.

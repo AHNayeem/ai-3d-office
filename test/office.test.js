@@ -241,3 +241,27 @@ test('CPD buys: quotations, approval, order, delivery, and it is all there witho
     assert.match((await C.ask('Rafi r jonno 2 ta laptop kino')).acts[0].en, /2 × Laptop, for Rafi/); assert.equal((await C.ask('purchase order lagle amake janao')).acts[0].k, 'auto:rule'); await s.q; await C.sim.q;
   } finally { await store.queue; await rm(box, { recursive: true }); }
 });
+
+test('the public address lets nobody in without the login', async () => {
+  const dir2 = await mkdtemp(path.join(os.tmpdir(), 'office-')), port = 5870, out = `http://127.0.0.1:${port}`, env2 = { ...process.env, OFFICE_DATA: dir2, OFFICE_NO_BROWSER: '1', PORT: 5860, PUBLIC_PORT: port, ...env(fake) };
+  const run = (args, input) => new Promise(ok => { const c = spawn(process.execPath, [app, ...args], { env: env2 }); let t = ''; c.stdout.on('data', d => t += d); c.once('exit', code => ok({ code, t })); c.stdin.end(input); });
+  const key = async () => JSON.parse(await readFile(path.join(dir2, 'settings.json'), 'utf8')).key, up = async () => { const c = spawn(process.execPath, [app], { env: env2 }); await new Promise(ok => c.stdout.on('data', d => String(d).includes('is running') && ok())); return c; }, down = c => new Promise(ok => { c.once('exit', ok); c.kill('SIGINT'); });
+  const login = (password, h = {}, email = 'Me@Example.com', remember = true) => fetch(out + '/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-office': '1', ...h }, body: JSON.stringify({ email, password, remember }) });
+  let c = await up(); try {
+    await assert.rejects(fetch(out + '/login')); const old = await key(); await down(c);
+    assert.notEqual((await run(['--login', 'own'], 'me@example.com\nshort\n')).code, 0); assert.notEqual((await run(['--login', 'own'], 'me\na long password\n')).code, 0); assert.equal((await run(['--login', 'own'], 'me@example.com\na long password\n')).code, 0); assert.notEqual(await key(), old);
+    assert.equal((await stat(path.join(dir2, 'login.json'))).mode & 0o077, 0); assert.ok(!(await readFile(path.join(dir2, 'login.json'), 'utf8')).includes('a long password'));
+    c = await up(); const first = await fetch(out + '/', { redirect: 'manual' }); assert.equal(first.status, 302); assert.equal(first.headers.get('location'), '/login');
+    for (const p of ['/local/state', '/local/db/org', '/js/main.js', '/local.js', '/_blob/x', '/health', '/index.html/', '//', '/%2e%2e/data/settings.json', '/LOCAL/state']) assert.equal((await fetch(out + p, { headers: { 'x-office': '1' }, redirect: 'manual' })).status, 401, p);
+    assert.equal((await fetch(out + '/api/office_now')).status, 401); assert.equal((await fetch(out + '/api/office_now', { headers: { authorization: 'Bearer ' + await key() } })).status, 200);
+    assert.equal((await login('wrong password')).status, 401); assert.equal((await login({ a: 1 })).status, 401); assert.equal((await login('a long password', {}, 'you@example.com')).status, 401); assert.equal((await login('a long password', { 'x-office': '' })).status, 403); assert.equal((await login('a long password', { 'sec-fetch-site': 'cross-site' })).status, 403);
+    const ok = await login('a long password'), set = ok.headers.get('set-cookie'), cookie = set.split(';')[0]; assert.equal(ok.status, 200); assert.match(set, /HttpOnly; SameSite=Strict; Max-Age=2592000/); assert.doesNotMatch((await login('a long password', {}, undefined, false)).headers.get('set-cookie'), /Max-Age/); for (const p of ['/login', '/login/login.css', '/login/login.js', '/login/art.svg']) assert.equal((await fetch(out + p)).status, 200, p); assert.equal((await fetch(out + '/login/../js/main.js')).status, 401);
+    const at = (p, h) => fetch(out + p, { headers: { cookie, 'x-office': '1', ...h }, redirect: 'manual' }); assert.equal((await at('/')).status, 200); const s = await (await at('/local/state')).json(); assert.equal(s.outside, true); assert.equal(s.address, out + '/mcp');
+    assert.equal((await at('/local/state', { 'x-office': '' })).status, 403); assert.equal((await at('/local/state', { cookie: cookie.slice(0, -2) + 'xx' })).status, 401);
+    const [, sign] = cookie.split('.'); assert.equal((await at('/local/state', { cookie: `office_login=${Date.now() + 9e11}.${sign}` })).status, 401);
+    for (let i = 0; i < 10; i++) await login('wrong password'); assert.equal((await login('a long password')).status, 429);
+    await down(c); await run(['--login', 'own'], 'me@example.com\nanother password\n'); c = await up(); assert.equal((await at('/local/state')).status, 401);
+    await down(c); assert.match((await run(['--login', 'demo'], '')).t, /^demo@office\.example demo12345 5870/); c = await up(); { const r = await login('demo12345', {}, 'demo@office.example'); assert.equal(r.status, 200); const h = { cookie: r.headers.get('set-cookie').split(';')[0], 'x-office': '1', 'content-type': 'application/json' }, s = await (await fetch(out + '/local/state', { headers: h })).json(); assert.deepEqual([s.demo, s.key, s.data, s.file], [true, '', '', '']); for (const p of ['/key', '/settings', '/ai/settings']) assert.equal((await fetch(out + '/local' + p, { method: 'POST', headers: h, body: '{}' })).status, 403, p); assert.equal((await fetch(out + '/local/db/tasks/a', { method: 'PUT', headers: h, body: '{"a":1}' })).status, 200); }
+    await down(c); await run(['--login', 'off'], ''); c = await up(); await assert.rejects(fetch(out + '/login'));
+  } finally { await down(c); await rm(dir2, { recursive: true }); }
+});

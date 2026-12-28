@@ -1,0 +1,34 @@
+@font-face{font-family:Poppins;font-weight:400;font-display:swap;src:url(poppins-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(poppins-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-weight:600;font-display:swap;src:url(poppins-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-weight:700;font-display:swap;src:url(poppins-latin-700-normal.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:1fr 1fr;font:400 16px/1.5 Poppins,"Noto Sans Bengali",system-ui,sans-serif;color:#0f172a;background:#fff}
+.left{position:relative;overflow:hidden;min-height:100vh;padding:clamp(28px,3.4vw,62px);color:#fff;background:#101f45 radial-gradient(circle,#33466f 1px,transparent 1.6px) 12px 10px/57px 57px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;font-size:clamp(17px,1.35vw,24px);font-weight:500}
+.brand img,.brand svg{height:40px;width:auto;max-width:150px;flex:none}
+h1{text-wrap:balance;margin:clamp(28px,4.4vw,78px) 0 0;max-width:10.5em;font-size:clamp(32px,3.55vw,64px);line-height:1.22;font-weight:700;letter-spacing:-.01em}
+.left p{margin:clamp(14px,1.5vw,28px) 0 0;max-width:31em;font-size:clamp(15px,1.25vw,22px);line-height:1.6;color:#c6d0ea}
+.art{display:block;width:72%;margin:auto calc(-1*clamp(28px,3.4vw,62px)) calc(-1*clamp(28px,3.4vw,62px)) auto;min-height:0;flex:0 1 auto;max-height:54vh}
+.right{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px}
+form{width:min(448px,100%);padding:40px 36px 36px;border:1px solid #e5e9f0;border-radius:26px;box-shadow:0 14px 34px rgba(15,23,42,.07)}
+h2{margin:0;font-size:29px;line-height:1.25;font-weight:700;letter-spacing:-.02em}
+.sub{margin:6px 0 26px;font-size:15px;color:#56637a}
+label.t{display:block;margin:20px 0 7px;font-size:15px;font-weight:500;color:#1e293b}
+.in{position:relative}.in>svg{position:absolute;left:14px;top:50%;width:19px;height:19px;margin-top:-9.5px;color:#7a879d;pointer-events:none}
+input[type=email],input[type=password],input[type=text]{width:100%;height:49px;padding:0 46px 0 42px;font:inherit;color:inherit;background:#fff;border:1px solid #d5dce6;border-radius:13px}
+input::placeholder{color:#6f7c91;opacity:1}
+#eye{position:absolute;right:5px;top:4px;width:41px;height:41px;padding:10px;color:#66738a;background:none;border:0;border-radius:10px;cursor:pointer}#eye svg{display:block;width:21px;height:21px}#eye[aria-pressed=true] .off{display:none}#eye[aria-pressed=false] .on{display:none}
+.hint{margin:9px 0 0;font-size:13px;color:#56637a}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 20px;font-size:15px}
+.row label{display:flex;align-items:center;gap:9px;color:#334155;cursor:pointer}.row input{width:17px;height:17px;margin:0;accent-color:#17306f}
+.link{padding:0;font:inherit;font-weight:500;color:#17306f;background:none;border:0;cursor:pointer}.link:hover{text-decoration:underline}
+#b{width:100%;height:49px;font:inherit;font-weight:600;color:#fff;background:#17306f;border:0;border-radius:13px;cursor:pointer}#b:hover{background:#0f2356}#b:disabled{color:#6b778c;background:#f1f4f8;cursor:default}
+:focus-visible{outline:3px solid #8fb4ff;outline-offset:2px}
+#m{margin:14px 0 0;font-size:14px;color:#b3261e}#m:empty{display:none}
+#h{margin:16px 0 0;padding:12px 14px;font-size:13.5px;color:#334155;background:#f1f5fb;border-radius:12px}#h code{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.or{display:flex;align-items:center;gap:14px;margin:26px 0 14px;font-size:12.5px;letter-spacing:.05em;color:#66738a}.or:before,.or:after{content:"";flex:1;height:1px;background:#e2e7ee}
+.fine{margin:0;font-size:13px;text-align:center;color:#56637a}
+.foot{margin:24px 0 0;font-size:14.5px;text-align:center;color:#56637a}
+@media(max-width:860px){body{display:block}.left{min-height:0;padding:24px 24px 26px}h1{margin-top:20px;font-size:28px;max-width:none}.left p,.art{display:none}.right{padding:26px 16px 36px}form{padding:28px 22px}.brand svg,.brand img{height:32px}}
+@media(max-height:760px) and (min-width:861px){h1{margin-top:24px}form{padding-top:26px;padding-bottom:24px}.sub{margin-bottom:12px}label.t{margin-top:14px}.or{margin-top:18px}.foot{margin-top:14px}.art{max-height:46vh}}

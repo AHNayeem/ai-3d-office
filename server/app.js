@@ -1,6 +1,7 @@
 // The office of Navigate Group Canada on your own computer.
 //   node app.mjs         starts the office at http://localhost:4820
 //   node app.mjs --autostart on|off   starts it in the background at every login (Mac)
+//   node app.mjs --login demo|own|off  opens the office at the public address of a server, behind a login
 //   node app.mjs --mcp   speaks MCP over stdin/stdout, for apps that start the server themselves
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { spawn } from 'node:child_process';
@@ -16,7 +17,8 @@ import { Autopilot } from './autopilot.js';
 import { createMcp } from './mcp.js';
 import { Settings } from './settings.js';
 import { Store } from './store.js';
-import { networkApp, officeApp } from './web.js';
+import { DEMO, Login } from './login.js';
+import { networkApp, officeApp, publicApp } from './web.js';
 
 const here = fileURLToPath(import.meta.url), root = path.basename(path.dirname(here)) === 'server' ? path.dirname(path.dirname(here)) : path.dirname(here);
 const dataDir = path.resolve(process.env.OFFICE_DATA || path.join(root, 'data')), first = +(process.env.PORT || 4820);
@@ -44,7 +46,7 @@ async function office() {
       if (on && !this.server) { this.server = await listen(networkApp({ engine, settings, seen }), port + 100, '0.0.0.0').catch(() => null); this.port = this.server ? port + 100 : 0; this.error = !this.server; }
     },
   };
-  const app = officeApp({ store, settings, engine, writer, seen, lastSeen: () => last, webDir: path.join(root, 'web'), port: () => port, network, about: { node: process.execPath, file: path.join(root, 'app.mjs'), dataDir, dataId, background } });
+  const login = await new Login(dataDir).load(), ctx = { login, store, settings, engine, writer, seen, lastSeen: () => last, webDir: path.join(root, 'web'), port: () => port, network, about: { node: process.execPath, file: path.join(root, 'app.mjs'), dataDir, dataId, background } }, app = officeApp(ctx);
   let server = null;
   for (let p = first; p < first + 10 && !server; p++) {
     port = p; server = await listen(app, p, '127.0.0.1'); if (server) break;
@@ -52,8 +54,10 @@ async function office() {
     if (other?.app === 'ascent-office' && other.data === dataId) { console.log(`The office is already running at http://localhost:${p}`); return openBrowser(`http://localhost:${p}`); }
   }
   if (!server) throw new Error(`Ports ${first} to ${first + 9} are all in use. Start with another one, for example: PORT=5820 node app.mjs`);
+  // From outside only with a password, and always at the port that was chosen, because a firewall rule belongs to it.
+  const open = login.data && await listen(publicApp(ctx), login.data.port, '0.0.0.0').catch(() => null); if (login.data && !open) console.error(`The public address could not be opened: port ${login.data.port} is taken or not allowed.`);
   await network.apply(); const url = `http://localhost:${port}`;
-  console.log(`\n  ${store.get('org', 'setup')?.co?.name || 'Navigate Group Canada'} office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
+  console.log(`\n  ${store.get('org', 'setup')?.co?.name || 'Navigate Group Canada'} office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}${open ? `\n  Public address:        port ${login.data.port}, with the login` : ''}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
   const record = () => engine.record().catch(e => console.error('The day could not be saved:', e.message)); await record();
   let mailing = false; const mails = async () => { if (mailing) return; mailing = true; const open = async () => engine.pageOpen((await engine.now()).date); try { await mailer.tick(await open()); } catch (e) { console.error('Meeting notes:', e.message); } try { await pilot.tick(await open()); } catch (e) { console.error('Automation:', e.message); } mailing = false; };
   const timer = setInterval(() => record().then(mails), +(process.env.OFFICE_TICK || 60e3)); mails(); openBrowser(url);
@@ -63,5 +67,16 @@ async function office() {
   if (background) { const file = fileURLToPath(import.meta.url), age = () => stat(file).then(s => s.mtimeMs, () => 0), old = await age(); setInterval(async () => { const now = await age(); if (now && now !== old) stop(1); }, 10e3); }
 }
 
-const auto = process.argv.indexOf('--autostart');
-(auto > 0 ? autostart(process.argv[auto + 1], { app: path.join(root, 'app.mjs'), first, dataId, open: openBrowser, patience: +(process.env.OFFICE_PATIENCE || 120) }) : process.argv.includes('--mcp') ? stdio() : office()).catch(e => { console.error(e.message); process.exit(1); });
+async function access(mode) {
+  if (!['demo', 'own', 'off'].includes(mode)) throw new Error('Use: node app.mjs --login demo, own or off');
+  const login = await new Login(dataDir).load(); if (mode === 'off') { await login.off(); return console.log('The public address is closed.'); }
+  let text = ''; if (mode === 'own') for await (const d of process.stdin) { text += d; if (text.split('\n').length > 2) break; }
+  const was = login.data, port = +(process.env.PUBLIC_PORT || was?.port || 4880); if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PUBLIC_PORT has to be a port number.');
+  const [email = '', password = ''] = text.split(/\r?\n/); await login.set(mode === 'demo' ? DEMO : { email: email.trim(), password }, port, mode === 'demo');
+  // The key of a copied folder may be known elsewhere, for example in a Git repository. Before it can be used from the internet it is replaced.
+  if (!was) await (await new Settings(dataDir).load()).renewKey();
+  console.log(mode === 'demo' ? `${DEMO.email} ${DEMO.password} ${port}` : `${port}`); process.exit(0);
+}
+
+const auto = process.argv.indexOf('--autostart'), pass = process.argv.indexOf('--login');
+(pass > 0 ? access(process.argv[pass + 1]) : auto > 0 ? autostart(process.argv[auto + 1], { app: path.join(root, 'app.mjs'), first, dataId, open: openBrowser, patience: +(process.env.OFFICE_PATIENCE || 120) }) : process.argv.includes('--mcp') ? stdio() : office()).catch(e => { console.error(e.message); process.exit(1); });

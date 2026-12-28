@@ -17,6 +17,8 @@ The same 3D office and dashboard as in Claude, with its own server and database 
 
 You do **not** need npm packages, a database program or Docker. Everything is in this folder.
 
+To connect another app, Claude or Cursor to the office, see [Connect another app (MCP)](#connect-another-app-mcp).
+
 ## Get the files
 
     git clone https://github.com/AHNayeem/ai-3d-office.git
@@ -142,13 +144,92 @@ It restarts by itself within a few seconds. The `data/` folder is not touched.
 
 Days are recorded while the office is running, also when the browser page is closed. A day on which it never ran is shown as a sample day. While the computer sleeps nothing is written; the day is completed when it wakes on the same day.
 
-## Connect another app
+## Connect another app (MCP)
 
-Open **Dashboard, Connect your app** in the office. It shows the address and the key.
+The office has its own MCP server. Your app, Claude, Cursor or any other MCP client can ask it who is in, what everybody is doing, and for every report. It only reads and never changes anything.
 
-**An app with an "Add MCP server" form**: the same page lists every field with a copy button. Server name `Ascent Office`, transport Streamable HTTP, URL `http://127.0.0.1:4820/mcp`, authentication Bearer token with the office key. If that app blocks local addresses, add `127.0.0.1` to its `MCP_ALLOWED_HOSTS`.
+### 1. Get the address and the key
 
-**MCP over HTTP** (your own code): address `http://127.0.0.1:4820/mcp`, header `Authorization: Bearer <key>`.
+1. Start the office.
+2. Open **Dashboard, Connect your app** (or **Settings, AI keys, Key for other apps**).
+3. Copy the two values:
+
+| | |
+|---|---|
+| Address | `http://127.0.0.1:4820/mcp` (the page shows another port if 4820 was taken) |
+| Key | begins with `office_` |
+
+Whoever has the key can read the reports. Do not put it in code that goes to GitHub. **Make a new key** on the same page ends the old one.
+
+### 2. Test it
+
+Put your key in place of `YOUR_KEY`. In Windows PowerShell write `curl.exe` instead of `curl`.
+
+    curl -H "Authorization: Bearer YOUR_KEY" http://127.0.0.1:4820/api/office_now
+
+You get the office as JSON. If you get `401`, the key is wrong.
+
+### 3. Connect your app
+
+**A. Your own app with an "Add MCP server" form**
+
+| Field | What to enter |
+|---|---|
+| Server name | `Ascent Office` |
+| Transport | Streamable HTTP |
+| MCP server URL | `http://127.0.0.1:4820/mcp` |
+| Authentication | Bearer token |
+| Bearer token / API key | your office key |
+| Agent name | `Ascent Office Agent` |
+
+Then press **Test connection** and **Save & discover tools**. The dashboard page has a copy button for every field, also for the description. If the app says that local addresses are blocked, add `127.0.0.1` to `MCP_ALLOWED_HOSTS` on its server and restart it. This address works only when the app's server runs on the same computer as the office, see "Where the other app runs".
+
+**B. Claude desktop**
+
+1. In the office press **Copy the settings for Claude desktop or Cursor** on the page **Connect your app**. You get a block like this, with the right paths for your computer:
+
+```json
+{
+  "mcpServers": {
+    "ascent-office": {
+      "command": "/usr/local/bin/node",
+      "args": ["/Users/you/Documents/ascent-office/app.mjs", "--mcp"]
+    }
+  }
+}
+```
+
+2. In Claude desktop open **Settings, Developer, Edit Config**. The file is
+   `~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac and
+   `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
+3. Paste the block and save. If the file already has `mcpServers`, add only the part `"ascent-office": { ... }` inside it.
+4. Quit Claude desktop completely and open it again. Ask for example: "Who is in the office now?"
+
+On Windows a path in this file needs double backslashes, such as `C:\\Users\\you\\ai-3d-office\\app.mjs`. The copy button writes them that way. No key is needed here, because the program is started on your own computer. It also answers while the office itself is not running.
+
+**C. Cursor**
+
+Put this in `~/.cursor/mcp.json` (Windows: `%USERPROFILE%\.cursor\mcp.json`), or use the block from B. The office must be running.
+
+```json
+{
+  "mcpServers": {
+    "ascent-office": {
+      "url": "http://127.0.0.1:4820/mcp",
+      "headers": { "Authorization": "Bearer YOUR_KEY" }
+    }
+  }
+}
+```
+
+**D. Claude Code**
+
+    claude mcp add --transport http ascent-office http://127.0.0.1:4820/mcp --header "Authorization: Bearer YOUR_KEY"
+    claude mcp list
+
+**E. Your own code**
+
+    npm install @modelcontextprotocol/sdk
 
 ```js
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -159,11 +240,26 @@ await office.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1
   requestInit: { headers: { Authorization: `Bearer ${process.env.OFFICE_KEY}` } },
 }));
 const { structuredContent } = await office.callTool({ name: 'office_now', arguments: {} });
+console.log(structuredContent);
 ```
 
-**MCP over stdio** (Claude desktop, Cursor and others that start the server themselves): the button "Copy the settings" gives the block for their settings file. It runs `node app.mjs --mcp` and also answers while the office itself is not running.
+**F. Without MCP, as plain JSON**
 
-**Plain JSON**, without MCP: `GET http://localhost:4820/api/office_now` with the same header. `GET /api` lists all addresses.
+`GET http://127.0.0.1:4820/api/<tool>` with the same header, for example `/api/get_report?from=2026-12-01&to=2026-12-28`. `GET /api` lists all addresses.
+
+### When it does not connect
+
+| What you see | What to do |
+|---|---|
+| Connection refused | The office is not running, or it runs on another port. Look at the address in **Connect your app**. |
+| `401` in the browser | That is normal, a browser does not send the key. Use step 2 to look at the data. |
+| `401` in your app | The key is wrong or was renewed. Copy it again, and check that the header is `Authorization: Bearer <key>`. |
+| `403`, "Open the office at http://localhost:4820" | The app calls the office under another name. Use exactly `127.0.0.1` or `localhost`. |
+| `429` | Too many wrong keys. Wait a minute. |
+| "Local address blocked" or similar in your app | Add `127.0.0.1` to its `MCP_ALLOWED_HOSTS`. |
+| The app is online, the office is at home | It cannot reach `127.0.0.1` on your computer. Put the office on a server (way B there) and use `https://your-domain/mcp`. |
+
+### What an app can ask
 
 | Tool | Gives |
 |---|---|

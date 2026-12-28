@@ -102814,7 +102814,7 @@ var faith = (s, d) => d.faith !== void 0 || s.kind !== "human" ? {} : s && d.nam
 var Org = class extends EventTarget {
   constructor() {
     super();
-    this.company = demoSource.company;
+    this.co = { name: demoSource.company };
     this.hours = { ...demoSource.hours };
     this.floors = structuredClone(demoSource.floors);
     this.depts = structuredClone(demoSource.depts);
@@ -102839,6 +102839,9 @@ var Org = class extends EventTarget {
   }
   get end() {
     return this.hours.close + 60;
+  }
+  get company() {
+    return this.co.name;
   }
   dept(id2) {
     return this.depts.find((d) => d.id === id2);
@@ -102918,6 +102921,21 @@ var Org = class extends EventTarget {
     this.hours = { ...this.hours, ...h };
     this.save();
     this.changed("hours");
+  }
+  // Name, logo and contact details of the company.
+  checkCompany(c) {
+    if (!c.name?.trim()) fail2("coName");
+    if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) fail2("coMail");
+    if (c.web && !/^(https?:\/\/)?[^\s/:]+\.[^\s]+$/i.test(c.web)) fail2("coWeb");
+  }
+  setCompany(c) {
+    this.checkCompany(c);
+    const n = { ...this.co, ...c };
+    for (const k in n) if (!n[k]) delete n[k];
+    this.co = n;
+    this.save();
+    this.changed("names");
+    return n;
   }
   addFloor(name) {
     if (this.floors.length >= MAX_FLOORS) fail2("floors");
@@ -103010,7 +103028,7 @@ var Org = class extends EventTarget {
   }
   /* saving */
   save() {
-    this.saveTo?.("org/setup", { hours: this.hours, floors: this.floors, boss: clean(this.boss), depts: this.depts.map((d) => ({ ...d, slot: d.slot || null })) });
+    this.saveTo?.("org/setup", { hours: this.hours, floors: this.floors, boss: clean(this.boss), co: clean(this.co), depts: this.depts.map((d) => ({ ...d, slot: d.slot || null })) });
   }
   saveStaff(s) {
     this.saveTo?.(`staff/${s.id}`, clean(s));
@@ -103019,6 +103037,7 @@ var Org = class extends EventTarget {
     if (setup) {
       this.hours = { ...this.hours, ...setup.hours };
       if (setup.boss) Object.assign(this.boss, setup.boss);
+      if (setup.co?.name) this.co = { ...setup.co };
       if (setup.floors?.length) this.floors = structuredClone(setup.floors);
       if (setup.depts?.length) this.depts = structuredClone(setup.depts);
     }
@@ -104068,7 +104087,7 @@ var Notes = class {
   // What an AI is asked, to turn the minutes into good notes.
   prompt(m, lang) {
     const M3 = this.of(m), n = (id2) => M3?.names[id2] || this.name(id2);
-    return `You are the note taker of Navigate Group Canada. Write clear, well ordered notes of this office meeting. Use only what is written below: never add decisions, names, dates or numbers that are not in it, and leave out a part that has nothing. The reports come from the task list of the office, the points were typed or spoken by the CEO; where they differ, the CEO's points count.
+    return `You are the note taker of ${this.sim.org.company}. Write clear, well ordered notes of this office meeting. Use only what is written below: never add decisions, names, dates or numbers that are not in it, and leave out a part that has nothing. The reports come from the task list of the office, the points were typed or spoken by the CEO; where they differ, the CEO's points count.
 Order: a two-line summary; "Decisions" (only from the CEO's points); "Progress" with one short line per person; "To do" with who, what and by when; "Needs attention" for work past its deadline. Write in ${lang === "bn" ? "Bangla script" : "plain English"}. Plain text with short lines, no Markdown symbols, at most 260 words.
 
 Meeting: ${this.title(m)}
@@ -104101,7 +104120,7 @@ ${m.points || "none"}`;
       part("Where the work stands", "\u0995\u09BE\u09B0 \u0995\u09BE\u099C \u0995\u09CB\u09A5\u09BE\u09AF\u09BC", M3.lines.filter((l) => l.w !== "note" && l.w !== "ceo").map((l) => `- ${n(l.w)}: ${b ? l.bn : l.en}`));
       part("To do", "\u0995\u09B0\u09A3\u09C0\u09AF\u09BC", M3.todo.map((q) => `- ${n(q.w)}: ${b ? q.bn : q.en}${q.on ? ` (${q.on === m.date ? "" : q.on + " "}${at(q.due, b)})` : ""}${q.late ? b ? ", \u09A1\u09C7\u09A1\u09B2\u09BE\u0987\u09A8 \u09AA\u09BE\u09B0" : ", past the deadline" : ""}`));
     }
-    o.push(b ? "\u09A8\u09CB\u099F \u09A8\u09BF\u09AF\u09BC\u09C7\u099B\u09C7: \u09A8\u09CB\u099F\u09BE, \u098F\u0986\u0987 \u09A8\u09CB\u099F \u099F\u09C7\u0995\u09BE\u09B0, \u09A8\u09C7\u09AD\u09BF\u0997\u09C7\u099F \u0997\u09CD\u09B0\u09C1\u09AA \u0995\u09BE\u09A8\u09BE\u09A1\u09BE" : "Notes taken by Nota, AI note taker, Navigate Group Canada");
+    o.push(b ? `\u09A8\u09CB\u099F \u09A8\u09BF\u09AF\u09BC\u09C7\u099B\u09C7: \u09A8\u09CB\u099F\u09BE, \u098F\u0986\u0987 \u09A8\u09CB\u099F \u099F\u09C7\u0995\u09BE\u09B0, ${this.sim.org.company}` : `Notes taken by Nota, AI note taker, ${this.sim.org.company}`);
     return o.join("\n").trim();
   }
   subject(m, lang) {
@@ -104109,7 +104128,7 @@ ${m.points || "none"}`;
   }
   // Addresses for the mail demo. ".example" belongs to nobody, so these can never reach a real person.
   demo(name) {
-    return `${String(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "") || "office"}@navigategroup.example`;
+    return `${String(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "") || "office"}@${this.sim.org.company.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40) || "office"}.example`;
   }
   address(id2) {
     return this.mail(id2) || this.demo(id2 === "ceo" ? "ceo" : this.name(id2));
@@ -105883,7 +105902,7 @@ var Sim = class extends EventTarget {
     }
     this.emit("tick", true);
     try {
-      const r = await this.ai(`You are ${s.name}, the ${s.role}${s.kind === "robot" ? " robot" : ""} at Navigate Group Canada, an office that works on Dhaka time. The CEO gave you this task.
+      const r = await this.ai(`You are ${s.name}, the ${s.role}${s.kind === "robot" ? " robot" : ""} at ${this.org.company}, an office that works on Dhaka time. The CEO gave you this task.
 ${this.about(s)}Task: ${t.title}
 Details: ${t.detail || "none"}${t.back && t.old ? `
 Your earlier version:
@@ -105928,7 +105947,7 @@ ${l.map((t) => `- ${t.title}: ${t.status}${t.status === "doing" ? ` ${Math.round
     const m = this.say(id2, "", false, { wait: true });
     try {
       if (!this.ai) throw 0;
-      const r = await this.ai(`You play ${s.name}, ${s.role}${s.kind === "robot" ? " (a robot)" : ""} in the ${this.org.dept(s.dept)?.en} department of Navigate Group Canada, an office that works on Dhaka time. This is a demo office. The CEO is talking to you at your desk. Answer as ${s.name}, friendly and natural, in 1 to 3 short sentences, plain text with no Markdown or emoji. Reply in the same language and script as the CEO's last message (Bangla typed in Latin letters gets the same back). Use only the facts below about your work and never invent results, numbers or names; if you do not know, say so.
+      const r = await this.ai(`You play ${s.name}, ${s.role}${s.kind === "robot" ? " (a robot)" : ""} in the ${this.org.dept(s.dept)?.en} department of ${this.org.company}, an office that works on Dhaka time. This is a demo office. The CEO is talking to you at your desk. Answer as ${s.name}, friendly and natural, in 1 to 3 short sentences, plain text with no Markdown or emoji. Reply in the same language and script as the CEO's last message (Bangla typed in Latin letters gets the same back). Use only the facts below about your work and never invent results, numbers or names; if you do not know, say so.
 
 FACTS
 ${this.about(s)}${this.facts(s)}
@@ -114459,9 +114478,10 @@ var minutes = (sim, m) => {
 var meeting = (sim, m) => ({ id: m.id, subject: m.title || (m.team === void 0 ? "" : "Daily team meeting"), date: m.date, start: hm(m.start), end: hm(m.end), room: sim.hr.rooms().find((r) => r.room.id === m.room)?.room.en || m.room, people: m.people.map((p) => p === "ceo" ? sim.org.boss.name || "CEO" : sim.person(p)?.name || p), agenda: m.agenda || "", points: m.points || "", notes: m.notes || "", minutes: minutes(sim, m), cancelled: !!m.off, automatic: m.team !== void 0 });
 var T2 = (name, title, description, input2, run2) => ({ name, title, description, input: input2, run: run2 });
 var TOOLS = [
-  T2("office_now", "The office right now", "Who is in the office at this moment, what each person is doing, today's attendance in numbers and everything that needs attention.", { department: department.optional() }, (sim, a) => {
+  T2("office_now", "The office right now", "The company (name, address, contact), who is in the office at this moment, what each person is doing, today's attendance in numbers and everything that needs attention.", { department: department.optional() }, (sim, a) => {
     const d = a.department && dept(sim, a.department), l = sim.staff.filter((s) => !d || s.dept === d.id).map((s) => ({ ...who(sim, s), ...status(sim, s) })), men = l.filter((p) => p.type === "employee"), n = (k) => men.filter((p) => p.attendance === k).length;
-    return { date: sim.date, time: hm(Math.floor(sim.min)), officeOpen: sim.isOpen, dayOff: sim.closed, hours: { open: hm(sim.org.open), close: hm(sim.org.close), lunch: hm(sim.org.hours.lunch), lateAfter: hm(sim.org.late) }, employees: { total: men.length, inOffice: men.filter((p) => p.inOffice).length, onTime: n("on_time"), late: n("late"), absent: n("absent"), onLeave: n("leave"), notArrived: n("not_arrived") }, people: l, teaOrdersWaiting: sim.tea.waiting.map((q) => ({ person: sim.notes.name(q.who), room: sim.dev.room(q.room)?.en || q.room })), alerts: sim.alerts().filter((q) => !d || sim.person(q.who)?.dept === d.id).map((q) => alert(sim, q)) };
+    const { logo, line, kind, reg, web, ...co } = sim.org.co;
+    return { company: { ...co, ...line && { slogan: line }, ...kind && { business: kind }, ...reg && { registration: reg }, ...web && { website: web } }, date: sim.date, time: hm(Math.floor(sim.min)), officeOpen: sim.isOpen, dayOff: sim.closed, hours: { open: hm(sim.org.open), close: hm(sim.org.close), lunch: hm(sim.org.hours.lunch), lateAfter: hm(sim.org.late) }, employees: { total: men.length, inOffice: men.filter((p) => p.inOffice).length, onTime: n("on_time"), late: n("late"), absent: n("absent"), onLeave: n("leave"), notArrived: n("not_arrived") }, people: l, teaOrdersWaiting: sim.tea.waiting.map((q) => ({ person: sim.notes.name(q.who), room: sim.dev.room(q.room)?.en || q.room })), alerts: sim.alerts().filter((q) => !d || sim.person(q.who)?.dept === d.id).map((q) => alert(sim, q)) };
   }),
   T2("list_departments", "Departments and floors", "All departments with their floor and the number of people.", {}, (sim) => ({ floors: sim.org.floors.map((f, i) => ({ number: i + 1, name: f.name || "" })), departments: sim.org.depts.map((d) => ({ id: d.id, name: d.en, floor: sim.org.level(d.floor) + 1, employees: sim.org.team(d.id).filter((s) => s.kind === "human").length, robots: sim.org.team(d.id).filter((s) => s.kind === "robot").length })) })),
   T2("list_employees", "Employees and robots", "Everybody who works here: name, role, department, responsibility, skills and desk.", { department: department.optional(), type: external_exports.enum(["employee", "robot"]).optional() }, (sim, a) => {
@@ -114583,7 +114603,7 @@ var LIST = TOOLS.map((t) => {
 });
 function createMcp(engine, settings, seen2 = () => {
 }) {
-  const s = new McpServer({ name: "ascent-office", version: "1.0.0" }, { instructions: "Live information and reports of the Navigate Group Canada office: who is in, attendance, tasks, leave, overtime, meetings with their notes, activity (work, idle, walking, chatting), performance, smart devices, electricity and solar power. Times are local to the office (Asia/Dhaka). An answer with demo true is about demo people, not real ones. Start with office_now for the present and get_report for a period." });
+  const s = new McpServer({ name: "ascent-office", version: "1.0.0" }, { instructions: `Live information and reports of the ${engine.store.get("org", "setup")?.co?.name || demoSource.company} office: who is in, attendance, tasks, leave, overtime, meetings with their notes, activity (work, idle, walking, chatting), performance, smart devices, electricity and solar power. Times are local to the office (Asia/Dhaka). An answer with demo true is about demo people, not real ones. Start with office_now for the present and get_report for a period.` });
   for (const t of TOOLS) s.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.input, annotations: { readOnlyHint: true, openWorldHint: false } }, async (args2) => {
     seen2(t.name);
     try {
@@ -118201,6 +118221,7 @@ async function stdio() {
     await settings.load(false);
     return now();
   };
+  await store.load();
   await createMcp(engine, live2).connect(new StdioServerTransport());
 }
 async function office() {
@@ -118245,7 +118266,7 @@ async function office() {
   await network.apply();
   const url2 = `http://localhost:${port}`;
   console.log(`
-  Navigate Group Canada office is running.
+  ${store.get("org", "setup")?.co?.name || "Navigate Group Canada"} office is running.
 
   Office and dashboard:  ${url2}
   For other apps (MCP):  ${url2}/mcp

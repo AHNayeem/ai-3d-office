@@ -77,6 +77,14 @@ test('what the page saves is seen by other apps and is still there after a resta
   await local('/db/tasks/utest1', { method: 'DELETE' }); assert.equal(await has(), false); assert.deepEqual((await readdir(path.join(dir, 'db/tasks'))).filter(f => f[0] === 'u'), []);
 });
 
+test('the name and details of the company, set in the page, reach reports and other apps', async () => {
+  const was = (await (await local('/db/org/setup')).json()).data, co = { name: 'Test Holdings', address: 'Road 2, Dhaka', web: 'www.test.example', logo: 'x.png' };
+  await local('/db/org/setup', { method: 'PUT', body: JSON.stringify({ ...(was || { hours: { open: 540, close: 1080, lunch: 780, grace: 15 } }), co }) });
+  const now = await (await api('office_now')).json(); assert.deepEqual(now.company, { name: 'Test Holdings', address: 'Road 2, Dhaka', website: 'www.test.example' });
+  const pipe = new Client({ name: 't', version: '1' }); await pipe.connect(new StdioClientTransport({ command: process.execPath, args: ['app.mjs', '--mcp'], env: { ...process.env, OFFICE_DATA: dir } })); assert.match(pipe.getInstructions(), /Test Holdings office/); await pipe.close();
+  if (was) await local('/db/org/setup', { method: 'PUT', body: JSON.stringify(was) }); else await local('/db/org/setup', { method: 'DELETE' });
+});
+
 test('photos', async () => {
   const r = await local('/photo', { method: 'POST', body: new Uint8Array([1, 2, 3]), headers: { 'content-type': 'image/png' } }), { id } = await r.json(), p = await fetch(base + '/_blob/' + id);
   assert.equal(p.headers.get('content-type'), 'image/png'); assert.equal((await p.arrayBuffer()).byteLength, 3);
@@ -149,7 +157,7 @@ test('while the page is closed the notes of a meeting are kept, written and mark
   const box = await mkdtemp(path.join(os.tmpdir(), 'office-')), store = await new Store(box).load(), engine = new Engine(store, { clock: () => ({ date: '2026-12-28', min: 710 }) }); let asked = 0; const writer = { on: true, write: async p => { asked++; assert.match(p, /REPORTS/); return 'Clean notes.'; } }, mailer = new Mailer({ store, engine, writer }), id = 'team0-2026-12-28';
   try {
     await mailer.tick(true); assert.equal(store.get('meetings', id), undefined); await mailer.tick(false); await mailer.tick(false); const m = store.get('meetings', id); assert.equal(asked, 1); assert.equal(m.notes, 'Clean notes.'); assert.ok(m.minutes.lines.length > 2);
-    assert.ok(m.mailed.to.length > 3); assert.equal(m.mailed.to[0].id, 'ceo'); assert.ok(m.mailed.to.every(q => q.mail.endsWith('@navigategroup.example'))); assert.equal(store.get('meetings', 'team1-2026-12-28'), undefined);
+    assert.ok(m.mailed.to.length > 3); assert.equal(m.mailed.to[0].id, 'ceo'); assert.ok(m.mailed.to.every(q => q.mail.endsWith('@navigategroupcanada.example'))); assert.equal(store.get('meetings', 'team1-2026-12-28'), undefined);
   } finally { await rm(box, { recursive: true }); }
 });
 

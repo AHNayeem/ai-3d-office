@@ -56,7 +56,7 @@ export class Notes {
 
   // What an AI is asked, to turn the minutes into good notes.
   prompt(m, lang) {
-    const M = this.of(m), n = id => M?.names[id] || this.name(id); return `You are the note taker of Navigate Group Canada. Write clear, well ordered notes of this office meeting. Use only what is written below: never add decisions, names, dates or numbers that are not in it, and leave out a part that has nothing. The reports come from the task list of the office, the points were typed or spoken by the CEO; where they differ, the CEO's points count.
+    const M = this.of(m), n = id => M?.names[id] || this.name(id); return `You are the note taker of ${this.sim.org.company}. Write clear, well ordered notes of this office meeting. Use only what is written below: never add decisions, names, dates or numbers that are not in it, and leave out a part that has nothing. The reports come from the task list of the office, the points were typed or spoken by the CEO; where they differ, the CEO's points count.
 Order: a two-line summary; "Decisions" (only from the CEO's points); "Progress" with one short line per person; "To do" with who, what and by when; "Needs attention" for work past its deadline. Write in ${lang === 'bn' ? 'Bangla script' : 'plain English'}. Plain text with short lines, no Markdown symbols, at most 260 words.
 
 Meeting: ${this.title(m)}\nDate: ${m.date}, ${at(m.start)} to ${at(m.end)}\nPresent: ${(M?.here || m.people).map(n).join(', ')}${M?.away.length ? `\nInvited but not there: ${M.away.map(n).join(', ')}` : ''}\nAgenda: ${m.agenda || 'none'}
@@ -72,11 +72,11 @@ POINTS OF THE CEO\n${m.points || 'none'}`;
     const M = this.draft(m), b = lang === 'bn', n = id => M?.names[id] || this.name(id), o = [this.title(m, b), `${m.date}, ${at(m.start, b)} – ${at(m.end, b)}`, '']; const part = (en, bn, l) => { if (l.length) o.push(b ? bn : en, ...l, ''); };
     if (m.notes) o.push(m.notes, ''); if (!M) return o.join('\n').trim(); part('Present', 'উপস্থিত', [M.here.map(n).join(', ') || '–']); part('Not there', 'ছিলেন না', M.away.length ? [M.away.map(n).join(', ')] : []); part('Points of the CEO', 'সিইও-র কথা', m.points ? [m.points] : []);
     if (!m.notes) { part('Where the work stands', 'কার কাজ কোথায়', M.lines.filter(l => l.w !== 'note' && l.w !== 'ceo').map(l => `- ${n(l.w)}: ${b ? l.bn : l.en}`)); part('To do', 'করণীয়', M.todo.map(q => `- ${n(q.w)}: ${b ? q.bn : q.en}${q.on ? ` (${q.on === m.date ? '' : q.on + ' '}${at(q.due, b)})` : ''}${q.late ? b ? ', ডেডলাইন পার' : ', past the deadline' : ''}`)); }
-    o.push(b ? 'নোট নিয়েছে: নোটা, এআই নোট টেকার, নেভিগেট গ্রুপ কানাডা' : 'Notes taken by Nota, AI note taker, Navigate Group Canada'); return o.join('\n').trim();
+    o.push(b ? `নোট নিয়েছে: নোটা, এআই নোট টেকার, ${this.sim.org.company}` : `Notes taken by Nota, AI note taker, ${this.sim.org.company}`); return o.join('\n').trim();
   }
   subject(m, lang) { return `${lang === 'bn' ? 'মিটিং নোট' : 'Meeting notes'}: ${this.title(m, lang === 'bn')}, ${m.date}`; }
   // Addresses for the mail demo. ".example" belongs to nobody, so these can never reach a real person.
-  demo(name) { return `${String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'office'}@navigategroup.example`; }
+  demo(name) { return `${String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'office'}@${this.sim.org.company.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40) || 'office'}.example`; }
   address(id) { return this.mail(id) || this.demo(id === 'ceo' ? 'ceo' : this.name(id)); }
   // Who gets the mail: the people who were there, and always the CEO.
   receivers(m) { const l = (this.draft(m)?.here || []).filter(id => this.sim.person(id)?.kind === 'human'); return ['ceo', ...l].map(id => ({ id, name: this.name(id), mail: this.address(id) })); }

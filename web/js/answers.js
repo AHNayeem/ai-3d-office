@@ -15,6 +15,16 @@ const STATE = {
 
 export function deptOf(C, v) { const l = C.org.depts; for (const d of l) { const w = d.en.toLowerCase(); if (v.includes(w) || (DEPT[d.id] || DEPT[d.slot])?.test(v)) return d.id; } return l.find(d => d.en.toLowerCase().split(/[^a-z]+/).some(w => w.length > 4 && w !== 'office' && v.includes(w)))?.id || null; }
 
+// The company's own details, or null when the question is about something else.
+const CO = [['name', /\b(name|nam)\b/, 'Name', 'নাম', 'Nam'], ['address', /\b(address|adress|thikana|tikana)\b/, 'Address', 'ঠিকানা', 'Thikana'], ['phone', /\b(phone|fon|mobile|number|nombor)\b/, 'Phone', 'ফোন', 'Phone'], ['email', /\b(e ?mail|ime?i?l|imeil|meil)/, 'Email', 'ইমেইল', 'Email'], ['web', /\b(website|web|oyebsait)\b/, 'Website', 'ওয়েবসাইট', 'Website'], ['kind', /\b(business|babsa|bebsha|bebsa)\b/, 'Business', 'ব্যবসা', 'Bebsha'], ['reg', /\b(registration|license|licence|laisens)\b/, 'Registration', 'রেজিস্ট্রেশন', 'Registration'], ['line', /\b(slogan|slogaan)\b/, 'Slogan', 'স্লোগান', 'Slogan']];
+export function companyAnswer(C, v, L, i) {
+  const o = C.org, has = re => re.test(v);
+  if (has(/\b(company|companyr|kompani|kompanir|compani|office|ofis|amader|our)/) && !has(/\b(sobar|shobar|sob|all|every\w*|employees?|kormi\w*|staff|kara|kar|ke|who|departments?|floors?|teams?|meetings?|visitors?|robots?|banao|banate|make|likho|likhte|likhe|write|send|pathao|koyta|kotogulo|how many)\b/)) {
+    const all = has(/\b(details?|information|info|profile|tottho|totho|tothyo)\b/), m = CO.filter(f => all ? o.co[f[0]] : has(f[1])), l = !all && m.some(f => f[0] === 'reg') ? m.filter(f => f[0] !== 'phone') : m;
+    if (l.length) return l.map(f => o.co[f[0]] ? `${f[2 + i]}: ${o.co[f[0]]}` : L(`${f[2]}: not entered yet. Add it under Settings, Company`, `${f[3]}: এখনো দেওয়া হয়নি। সেটিংস, কোম্পানি থেকে দিন`, `${f[4]}: ekhono deya hoyni. Settings, Company theke din`)).join('. ') + '.';
+  }
+  return null;
+}
 export function answer(C, text, v, { who, L, i, room }) {
   const s = C.sim, o = C.org, D = s.dev, n = id => C.name(id), has = re => re.test(v), dept = deptOf(C, v), j = l => l.join(', '), people = s.staff.filter(p => (!dept || p.dept === dept)), H = people.filter(p => p.kind === 'human');
   const state = id => { const a = s.act[id] || 'off', z = s.life.doing(id); return a === 'off' ? 'off' : a === 'work' && z ? z.k : a; }, here = p => state(p.id) !== 'off', word = k => STATE[k]?.[i] || L('there', 'আছে', 'ache'), dn = dept && o.dept(dept)[i === 1 ? 'bn' : 'en'], team = dn || L('The office', 'অফিস', 'Office');

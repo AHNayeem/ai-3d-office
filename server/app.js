@@ -31,7 +31,7 @@ async function stdio() {
   const settings = new Settings(dataDir), store = new Store(dataDir); await settings.load(false);
   const live = { get data() { return settings.data; } }, engine = new Engine(store, { fresh: true }), now = engine.now.bind(engine);
   engine.now = async () => { await settings.load(false); return now(); }; // the switches may change while this runs
-  await createMcp(engine, live).connect(new StdioServerTransport());
+  await store.load(); await createMcp(engine, live).connect(new StdioServerTransport());
 }
 
 async function office() {
@@ -53,7 +53,7 @@ async function office() {
   }
   if (!server) throw new Error(`Ports ${first} to ${first + 9} are all in use. Start with another one, for example: PORT=5820 node app.mjs`);
   await network.apply(); const url = `http://localhost:${port}`;
-  console.log(`\n  Navigate Group Canada office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
+  console.log(`\n  ${store.get('org', 'setup')?.co?.name || 'Navigate Group Canada'} office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
   const record = () => engine.record().catch(e => console.error('The day could not be saved:', e.message)); await record();
   let mailing = false; const mails = async () => { if (mailing) return; mailing = true; const open = async () => engine.pageOpen((await engine.now()).date); try { await mailer.tick(await open()); } catch (e) { console.error('Meeting notes:', e.message); } try { await pilot.tick(await open()); } catch (e) { console.error('Automation:', e.message); } mailing = false; };
   const timer = setInterval(() => record().then(mails), +(process.env.OFFICE_TICK || 60e3)); mails(); openBrowser(url);

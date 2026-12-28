@@ -1,0 +1,5 @@
+# Keys, staff, chats and photos stay on this computer.
+data/
+node_modules/
+.DS_Store
+*.log

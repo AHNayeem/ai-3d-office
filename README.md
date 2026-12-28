@@ -1,26 +1,146 @@
-# Navigate Group Canada office on your own computer
+# ai-3d-office
+
+**Navigate Group Canada**: a smart 3D office with its dashboard, on your own computer or server.
 
 The same 3D office and dashboard as in Claude, with its own server and database in this folder. The people in it are demo people, and every report says so (`"demo": true`).
 
-## Start
+## What you need
 
-Double-click **Start Ascent Office.command**. The office opens at http://localhost:4820. Keep the Terminal window open, closing it stops the office.
+| | |
+|---|---|
+| Computer | Mac, Windows 10 or 11, or Linux. A server needs about 200 MB of free memory and 200 MB of disk space. |
+| Node.js | version 20 or newer, from https://nodejs.org (take the LTS version). Check it with `node -v`. |
+| Browser | a current Chrome, Edge, Safari or Firefox. The 3D office is drawn on the computer that looks at it, so that one needs working graphics (WebGL). |
+| Internet | only for the texts written by AI. Everything else works offline. |
+| Git | only if you get the files with `git clone`. |
+| AI key | optional, a free one is enough. See "Writing by AI". |
 
-If macOS does not let you open the file, run this in Terminal:
+You do **not** need npm packages, a database program or Docker. Everything is in this folder.
 
-    cd ~/Documents/ascent-office && node app.mjs
+## Get the files
 
-It needs Node.js 20 or newer (https://nodejs.org). Nothing has to be installed with npm. macOS may ask once whether Terminal may use the Documents folder: allow it.
+    git clone https://github.com/AHNayeem/ai-3d-office.git
+    cd ai-3d-office
 
-Days are recorded while the office is running, also when the browser page is closed. A day on which it never ran is shown as a sample day. While the computer sleeps nothing is written; the day is completed when it wakes on the same day.
+Or press **Code, Download ZIP** on the GitHub page and unpack it. A new copy starts with the demo people and makes its own `data/` folder and its own key at the first start.
 
-## Start by itself (Mac)
+## Run it on a Mac
 
-Double-click **Auto Start ON.command** once. The office then runs in the background without a Terminal window and starts at every login. If macOS asks whether node may access the Documents folder, allow it. **Start Ascent Office.command** then only opens the page. After an update of the files the office restarts by itself within a few seconds.
+1. Install Node.js 20 or newer from https://nodejs.org.
+2. Double-click **Start Ascent Office.command**. The office opens at http://localhost:4820.
+3. Keep the Terminal window open. Closing it stops the office.
 
-Double-click **Auto Start OFF.command** to stop it and to end the auto start. The saved data stays.
+If macOS does not let you open the file, open Terminal, type `cd ` with a space, drag the folder into the window, press Return, and then run:
+
+    node app.mjs
+
+macOS may ask once whether Terminal may use the Documents folder: allow it.
+
+**Start by itself:** double-click **Auto Start ON.command** once. The office then runs in the background without a Terminal window and starts at every login. If macOS asks whether node may access the Documents folder, allow it. **Start Ascent Office.command** then only opens the page. After an update of the files the office restarts by itself within a few seconds. **Auto Start OFF.command** stops it and ends the auto start; the saved data stays.
 
 It does not run while the Mac is off, asleep or logged out. The setting is one file, `~/Library/LaunchAgents/com.ascentgroup.office.plist`; messages are in `~/Library/Logs/ascent-office.log`. Double-click ON again after moving this folder.
+
+## Run it on Windows
+
+1. Install Node.js 20 or newer from https://nodejs.org (the Windows Installer, all default choices).
+2. Double-click **Start Ascent Office.bat**. The office opens at http://localhost:4820.
+3. Keep the black window open. Closing it stops the office.
+
+If Windows shows "Windows protected your PC", press **More info, Run anyway**, or open the folder in a terminal (right-click, **Open in Terminal**) and run:
+
+    node app.mjs
+
+**Start by itself:** press `Windows + R`, type `shell:startup` and press Enter. Put a shortcut to **Start Ascent Office.bat** in the folder that opens. The office then starts at every login, in a window that you can minimize. The two Auto Start files are only for a Mac.
+
+## Run it on a server
+
+These steps are for a Linux server such as Ubuntu that you can reach with SSH. Hosting that only serves files or short functions (GitHub Pages, Vercel, Netlify) does not fit: the office has to run all day and keeps its data on the disk.
+
+> **The office page has no login of its own.** Whoever can open it is the CEO and can change everything. For that reason it answers only on the server itself. Never open port 4820 in the firewall. Use one of the two safe ways in step 3.
+
+**1. Install**
+
+Install Node.js 20 or newer (https://nodejs.org/en/download; the package that comes with your Linux may be too old, check with `node -v`). Then:
+
+    sudo useradd --system --create-home --home-dir /opt/office --shell /usr/sbin/nologin office
+    sudo -u office git clone https://github.com/AHNayeem/ai-3d-office.git /opt/office/app
+
+If the repository is private, GitHub asks for a sign-in here. You can also copy the folder to `/opt/office/app` with `scp` and give it to that user with `sudo chown -R office: /opt/office/app`.
+
+**2. Keep it running**
+
+Create `/etc/systemd/system/office.service`. If `command -v node` shows another path, use that one.
+
+```ini
+[Unit]
+Description=Navigate Group Canada office
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=office
+WorkingDirectory=/opt/office/app
+Environment=OFFICE_BACKGROUND=1
+ExecStart=/usr/bin/node app.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now office
+    systemctl status office
+    journalctl -u office -f
+
+The office now runs all day, also with no page open, and starts again after a restart of the server. It always works on Dhaka time, whatever the time zone of the server is.
+
+**3. Open it safely**
+
+*Way A, only for you, nothing to set up.* On your own computer (Terminal on a Mac, PowerShell on Windows):
+
+    ssh -N -L 4820:127.0.0.1:4820 you@your-server
+
+Leave it running and open http://localhost:4820. If the office is also running on your own computer, stop that one first.
+
+*Way B, with your own domain, https and a password.* Point the domain to the server, open only ports 22, 80 and 443 in the firewall, and install Caddy (https://caddyserver.com/docs/install), which gets the https certificate by itself. Make a password hash with `caddy hash-password`, and write this in `/etc/caddy/Caddyfile` with your own domain, name and hash:
+
+```
+office.example.com {
+    @people not path /mcp /mcp/* /api /api/*
+    basic_auth @people {
+        yourname PASTE_THE_HASH_HERE
+    }
+    reverse_proxy 127.0.0.1:4820 {
+        header_up Host localhost:4820
+        header_up -X-Forwarded-For
+    }
+}
+```
+
+    sudo systemctl reload caddy
+
+(Caddy before version 2.8 writes `basicauth` instead of `basic_auth`.) Everybody with this password has the full rights of the CEO, because separate logins do not exist yet. Other apps do not need the password: they use `https://office.example.com/mcp` with the office key.
+
+**4. Update it**
+
+    cd /opt/office/app && sudo -u office git pull
+
+It restarts by itself within a few seconds. The `data/` folder is not touched.
+
+## If something does not work
+
+| What you see | What to do |
+|---|---|
+| `node` is not found, or "Node.js 20 or newer was not found" | Install Node.js from https://nodejs.org, close the window and start again. |
+| The address is not 4820 | The port was taken, so the office took the next free one. The window shows the address. A port of your own on a Mac or Linux: `PORT=5820 node app.mjs`; in Windows PowerShell: `$env:PORT=5820; node app.mjs`. |
+| "Open the office at http://localhost:4820" | You opened it under another name or address. Use exactly this one, or way A or B on a server. |
+| The page is empty or the 3D view stays black | Update the browser and switch on hardware acceleration in its settings. |
+| Robots do not write anything | Add a key in **Settings, AI keys**. |
+
+Days are recorded while the office is running, also when the browser page is closed. A day on which it never ran is shown as a sample day. While the computer sleeps nothing is written; the day is completed when it wakes on the same day.
 
 ## Connect another app
 
@@ -69,11 +189,15 @@ All tools only read. Chats with employees and email addresses are not available 
 
 - On this computer: it works as it is.
 - On another computer in the same network: switch on "Allow apps on other computers in this network" and use the address shown there (port 4920). macOS may ask whether Node may accept connections. The traffic is not encrypted, so only do this on a network you trust.
-- Somewhere on the internet: this computer cannot be reached from there. It needs a secure tunnel or a server with https in between.
+- Somewhere on the internet: this computer cannot be reached from there. Run the office on a server, see "Run it on a server", way B.
+
+## Your company
+
+**Settings, Company** holds the name, logo, slogan, address, phone, email, website and registration number. The name and the logo show at the top of the page, on the wall of the reception and on the sign outside; reports and other apps get the details too (the logo stays in the page).
 
 ## Writing by AI
 
-Robot tasks, chat answers, the briefing and the meeting notes are written by an online AI. Nothing is installed on this computer for it. Open **Dashboard, AI model**, choose a service, get its key with the button there, and save the key. Then pick a model from the list; you can change the service and the model at any time, and take a separate model for difficult work.
+Robot tasks, chat answers, the briefing and the meeting notes are written by an online AI. Nothing is installed on this computer for it. Open **Settings, AI keys**, get a key with the button there, paste it and save it (**Dashboard, AI model** shows the same choice). Then pick a model from the list; you can change the service and the model at any time, and take a separate model for difficult work.
 
 | Service | Cost | Key |
 |---|---|---|
@@ -102,7 +226,7 @@ After a meeting the note taker shows how the notes go to everybody who was there
 
 ## Data
 
-Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`. Copy `data/` to make a backup, and do not share `settings.json`. This copy and the one in Claude do not exchange data.
+Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`. Copy `data/` to make a backup. It holds the office key, AI keys, staff and chats, so it must not go to GitHub: `.gitignore` keeps it out. To move the office to another computer, stop it there, copy `data/` into the new folder and start it. This copy and the one in Claude do not exchange data.
 
 The weather is a stored forecast that ends on 12 January 2027.
 
@@ -110,7 +234,6 @@ The readings of the smart devices and the solar plant are samples, worked out fr
 
 ## For developers
 
-`app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Another port: `PORT=5000 node app.mjs`. Another data folder: `OFFICE_DATA=/path`.
+`app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Settings by environment: `PORT` (port), `OFFICE_DATA` (another data folder), `OFFICE_NO_BROWSER=1` (does not open a browser), `OFFICE_BACKGROUND=1` (for a service: no browser, and it ends when `app.mjs` changes so that the service starts the new version).
 
 Three.js (MIT), Anek Bangla (OFL) and Microsoft Rocketbox avatars (MIT) keep their licenses next to their files.
-# ai-3d-office

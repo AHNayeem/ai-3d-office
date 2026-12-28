@@ -10,11 +10,12 @@ const fail = code => { throw Object.assign(new Error(code), { code }); };
 const faith = (s, d) => d.faith !== undefined || s.kind !== 'human' ? {} : s && d.name === s.name ? { faith: s.faith, pray: true } : { faith: d.pray ? 'islam' : '' };
 export class Org extends EventTarget {
   constructor() {
-    super(); this.company = src.company; this.hours = { ...src.hours }; this.floors = structuredClone(src.floors); this.depts = structuredClone(src.depts); this.staff = structuredClone(src.staff); this.boss = { ...src.boss }; this.saveTo = null; this.gone = new Set(); this.allocate();
+    super(); this.co = { name: src.company }; this.hours = { ...src.hours }; this.floors = structuredClone(src.floors); this.depts = structuredClone(src.depts); this.staff = structuredClone(src.staff); this.boss = { ...src.boss }; this.saveTo = null; this.gone = new Set(); this.allocate();
   }
   /* office hours, minutes from midnight */
   get open() { return this.hours.open; } get close() { return this.hours.close; } get late() { return this.hours.open + this.hours.grace; }
   get start() { return this.hours.open - 35; } get end() { return this.hours.close + 60; }
+  get company() { return this.co.name; }
   dept(id) { return this.depts.find(d => d.id === id); } level(fid) { return Math.max(0, this.floors.findIndex(f => f.id === fid)); }
   // The department that buys for the office: the sample one, or the one made here under that name.
   get cpd() { return this.depts.find(d => d.id === 'cpd') || this.depts.find(d => /\bcpd\b|procure|purchas|সিপিডি|ক্রয়/i.test(`${d.en} ${d.bn}`)); }
@@ -42,6 +43,9 @@ export class Org extends EventTarget {
 
   /* editing */
   setHours(h) { if (h.prayer) for (const v of Object.values(h.prayer)) if (typeof v === 'number' && !Number.isFinite(v)) fail('prayer'); if (!(h.close - h.open >= 240) || h.lunch < h.open + 60 || h.lunch > h.close - 75 || h.open < 60 || h.close > 1380) fail('hours'); if (h.off?.length > 6) fail('days'); this.hours = { ...this.hours, ...h }; this.save(); this.changed('hours'); }
+  // Name, logo and contact details of the company.
+  checkCompany(c) { if (!c.name?.trim()) fail('coName'); if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) fail('coMail'); if (c.web && !/^(https?:\/\/)?[^\s/:]+\.[^\s]+$/i.test(c.web)) fail('coWeb'); }
+  setCompany(c) { this.checkCompany(c); const n = { ...this.co, ...c }; for (const k in n) if (!n[k]) delete n[k]; this.co = n; this.save(); this.changed('names'); return n; }
   addFloor(name) { if (this.floors.length >= MAX_FLOORS) fail('floors'); const f = { id: uid('f'), name: name || '' }; this.floors.push(f); this.save(); this.changed('layout'); return f; }
   renameFloor(id, name) { this.floors.find(f => f.id === id).name = name; this.save(); this.changed('names'); }
   removeFloor(id) { if (this.level(id) === 0) fail('ground'); if (this.depts.some(d => d.floor === id)) fail('floorUsed'); this.floors = this.floors.filter(f => f.id !== id); this.save(); this.changed('layout'); }
@@ -55,10 +59,10 @@ export class Org extends EventTarget {
   removePerson(id) { this.staff = this.staff.filter(s => s.id !== id); this.gone.add(id); this.changed('people'); this.saveTo?.(`staff/${id}`, { removed: true }); }
 
   /* saving */
-  save() { this.saveTo?.('org/setup', { hours: this.hours, floors: this.floors, boss: clean(this.boss), depts: this.depts.map(d => ({ ...d, slot: d.slot || null })) }); }
+  save() { this.saveTo?.('org/setup', { hours: this.hours, floors: this.floors, boss: clean(this.boss), co: clean(this.co), depts: this.depts.map(d => ({ ...d, slot: d.slot || null })) }); }
   saveStaff(s) { this.saveTo?.(`staff/${s.id}`, clean(s)); }
   restore(setup, docs) {
-    if (setup) { this.hours = { ...this.hours, ...setup.hours }; if (setup.boss) Object.assign(this.boss, setup.boss); if (setup.floors?.length) this.floors = structuredClone(setup.floors); if (setup.depts?.length) this.depts = structuredClone(setup.depts); }
+    if (setup) { this.hours = { ...this.hours, ...setup.hours }; if (setup.boss) Object.assign(this.boss, setup.boss); if (setup.co?.name) this.co = { ...setup.co }; if (setup.floors?.length) this.floors = structuredClone(setup.floors); if (setup.depts?.length) this.depts = structuredClone(setup.depts); }
     if (this.cpd && this.cpd.id !== 'cpd') this.staff = this.staff.map(s => s.dept === 'cpd' ? { ...s, dept: this.cpd.id, seat: null } : s); const m = new Map(docs.map(d => [d.id, d])), extra = docs.filter(d => !d.removed && !this.staff.some(s => s.id === d.id)).sort((a, b) => (a.made || 0) - (b.made || 0)); let l = this.staff.filter(s => !m.get(s.id)?.removed).map(s => m.has(s.id) ? { ...s, ...m.get(s.id), ...faith(s, m.get(s.id)) } : s);
     const i = l.findIndex(x => this.dept(x.dept)?.fixed); l.splice(i < 0 ? l.length : i, 0, ...extra); this.staff = l.filter(s => this.dept(s.dept)); this.allocate();
   }

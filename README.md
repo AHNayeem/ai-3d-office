@@ -71,7 +71,7 @@ If it says "Permission denied", run `chmod +x start-linux.sh` once. When Node.js
 | `./start-linux.sh` | starts the office, or opens it if it is already running |
 | `./start-linux.sh on` | keeps it running in the background, also after a restart of the computer (uses pm2) |
 | `./start-linux.sh public` | the same, and opens it at the public IP address of a server, with a login page |
-| `./start-linux.sh login` | sets your own email and password for the login page, instead of the demo login |
+| `./start-linux.sh login` | makes you the admin with your own email and password, and ends the demo login |
 | `./start-linux.sh private` | closes the public address again |
 | `./start-linux.sh off` | stops the office and takes it out of pm2; the saved data stays |
 | `./start-linux.sh status` | says whether it is running, and at which address |
@@ -111,13 +111,35 @@ At first the demo login works:
 | Email | `demo@office.example` |
 | Password | `demo12345` |
 
-> **Everybody can know the demo login, because it is written here.** Whoever uses it can see and change the office, the staff and the reports. Only the office key, the AI keys and the switches for other apps stay closed to it. Set your own login before you enter anything real:
+> **Everybody can know the demo login, because it is written here.** Whoever uses it can see and change the office, the staff and the reports, and use, replace or remove a saved AI key (its text is never shown). Make your own account before you enter anything real.
+
+With the demo login you can test everything, also the connection to your own app: **Dashboard, Connect your app** shows a key that begins with `office_demo_`. It works like the real key, but only while the demo login exists. When you have your own account, copy the office key into your app instead.
+
+Your own account, as the admin:
 
     ./start-linux.sh login
 
-It asks for your email and a password with at least 10 characters. The demo login then stops working, and everybody who was signed in has to sign in again. Run it again whenever you want to change the login or have forgotten the password. There is one login for the whole office, with the full rights of the CEO. After ten wrong passwords an address has to wait 15 minutes. "Remember me" keeps you signed in for 30 days, otherwise until the browser is closed, at most 12 hours. To sign out: **Dashboard, Connect your app, Sign out on this device**.
+It asks for your email and a password with at least 10 characters. The demo login then stops working. Run it again whenever you have forgotten the password. After ten wrong attempts the login page waits 15 minutes. "Remember me" keeps you signed in for 30 days, otherwise until the browser is closed, at most 12 hours. To sign out: **Settings, Users, Sign out on this device**.
 
-The login page shows the name and the logo from **Settings, Company**.
+#### Accounts for several people
+
+Sign in as the admin and open **Settings, Users**. Type a name and an email, choose the kind of account and press **Add a user**. If you leave the password empty, the office makes one. It is shown once, with a button that copies the address, the email and the password. The office does not send it by mail, so pass it on yourself.
+
+| | Admin | User |
+|---|---|---|
+| The office, tasks, HR, meetings, reports, purchases, company settings | yes | yes |
+| Salaries | yes | no |
+| The office key, AI keys, the page **Connect your app** | yes | no |
+| Adding and removing accounts | yes | no |
+
+- The admin can give a new password, change the kind of account and remove somebody. That person is then signed out at once. One admin always stays.
+- Everybody can change the own password under **Settings, Users**.
+- The demo login can be switched on and off there too. It sees everything except the accounts and the real office key.
+- **Several people can work at the same time.** What one person changes appears for the others after about three seconds. If two people change different parts of the same thing, both changes stay. If both change exactly the same field, the later one counts. Everybody has their own Command chat.
+- While the server restarts, open pages keep what you do and save it when the server is back. Do not close the page in that time.
+- These accounts are for the people who use this software. They are separate from the employees in **Settings, Team**.
+
+The login page shows the name and the logo from **Settings, Company**. The small picture in the browser tab is the same logo, or a red maple leaf while there is none. Browsers keep the old picture for a while: reload the page with `Ctrl + F5` (Mac: `Cmd + Shift + R`).
 
 **4. Use a domain with https for daily work**
 
@@ -131,7 +153,7 @@ office.example.com {
 
     sudo systemctl reload caddy
 
-Open ports 80 and 443 in the firewall and close 4880 there again. The office is then at `https://office.example.com` with the same login, and other apps use `https://office.example.com/mcp` with the office key.
+Open ports 80 and 443 in the firewall and close 4880 there again. The office is then at `https://office.example.com` with the same accounts, and other apps use `https://office.example.com/mcp` with the office key.
 
 **Without a public address:** start it with `./start-linux.sh on` instead. It then answers only on the server itself, without a login. To open it, run this on your own computer, leave it running and open http://localhost:4820:
 
@@ -155,13 +177,13 @@ If you prefer to do everything with pm2 yourself:
     pm2 save
     pm2 startup
 
-The last command shows a line that you have to run once. For the public address run `node app.mjs --login demo` before the start, or `node app.mjs --login own` and type your email and your password, one line each. Always run one process, not the cluster mode, because the office keeps its data in files. It works on Dhaka time, whatever the time zone of the server is.
+The last command shows a line that you have to run once. For the public address run `node app.mjs --login demo` before the start, or `node app.mjs --login own` and type your email and your password, one line each, which makes you the admin. Always run one process, not the cluster mode, because the office keeps its data in files. It works on Dhaka time, whatever the time zone of the server is.
 
 **5. Update it**
 
     cd ai-3d-office && git pull
 
-It restarts by itself within a few seconds. The `data/` folder is not touched.
+It restarts by itself within a few seconds. Reload the page in the browser. The `data/` folder is not touched.
 
 ## If something does not work
 
@@ -171,7 +193,9 @@ It restarts by itself within a few seconds. The `data/` folder is not touched.
 | The address is not 4820 | The port was taken, so the office took the next free one. The window shows the address. A port of your own on a Mac or Linux: `PORT=5820 node app.mjs`; in Windows PowerShell: `$env:PORT=5820; node app.mjs`. |
 | "Open the office at http://localhost:4820" | You opened it under another name or address. Use exactly this one. On a server run `./start-linux.sh public` and use port 4880. |
 | The public address does not open | Run `./start-linux.sh status`. If it shows the address, the port is still closed in the firewall of your hosting provider. |
-| You forgot the password of the login page | Run `./start-linux.sh login` on the server. |
+| You forgot your password | An admin gives you a new one under **Settings, Users**. An admin runs `./start-linux.sh login` on the server. |
+| You do not see salaries, keys or **Add a user** | Your account is a user, or the demo login. An admin can change the kind of account. |
+| The page has no **Settings, Users** | You opened it on the computer itself, without the login. Open it at the public address. |
 | "Too many attempts" on the login page | Wait 15 minutes, or run `pm2 restart ai-3d-office` on the server. |
 | The page is empty or the 3D view stays black | Update the browser and switch on hardware acceleration in its settings. |
 | Robots do not write anything | Add a key in **Settings, AI keys**. |
@@ -191,7 +215,7 @@ The office has its own MCP server. Your app, Claude, Cursor or any other MCP cli
 | | |
 |---|---|
 | Address | `http://127.0.0.1:4820/mcp` (the page shows another port if 4820 was taken) |
-| Key | begins with `office_` |
+| Key | begins with `office_`, or with `office_demo_` when you are signed in with the demo login |
 
 Whoever has the key can read the reports. Do not put it in code that goes to GitHub. **Make a new key** on the same page ends the old one.
 
@@ -216,7 +240,7 @@ You get the office as JSON. If you get `401`, the key is wrong.
 | Bearer token / API key | your office key |
 | Agent name | `Ascent Office Agent` |
 
-Then press **Test connection** and **Save & discover tools**. The dashboard page has a copy button for every field, also for the description. If the app says that local addresses are blocked, add `127.0.0.1` to `MCP_ALLOWED_HOSTS` on its server and restart it. This address works only when the app's server runs on the same computer as the office, see "Where the other app runs".
+Then press **Test connection** and **Save & discover tools**. The dashboard page has a copy button for every field, also for the description. If the app says that local addresses are blocked, add `127.0.0.1` (or the IP address of your server) to `MCP_ALLOWED_HOSTS` on its server and restart it. This address works only when the app's server runs on the same computer as the office, see "Where the other app runs".
 
 **B. Claude desktop**
 
@@ -287,10 +311,10 @@ console.log(structuredContent);
 |---|---|
 | Connection refused | The office is not running, or it runs on another port. Look at the address in **Connect your app**. |
 | `401` in the browser | That is normal, a browser does not send the key. Use step 2 to look at the data. |
-| `401` in your app | The key is wrong or was renewed. Copy it again, and check that the header is `Authorization: Bearer <key>`. |
+| `401` in your app | The key is wrong or was renewed, or it was the key of the demo login and the demo login is switched off. Copy it again, and check that the header is `Authorization: Bearer <key>`. |
 | `403`, "Open the office at http://localhost:4820" | The app calls the office under another name. Use exactly `127.0.0.1` or `localhost`. |
 | `429` | Too many wrong keys. Wait a minute. |
-| "Local address blocked" or similar in your app | Add `127.0.0.1` to its `MCP_ALLOWED_HOSTS`. |
+| "Local address blocked" or similar in your app | Add the address without the port, such as `127.0.0.1` or the IP address of your server, to its `MCP_ALLOWED_HOSTS`. |
 | The app is online, the office is at home | It cannot reach `127.0.0.1` on your computer. Put the office on a server and use `https://your-domain/mcp`, or for a trial `http://YOUR-PUBLIC-IP:4880/mcp`. |
 
 ### What an app can ask
@@ -319,7 +343,7 @@ All tools only read. Chats with employees and email addresses are not available 
 
 - On this computer: it works as it is.
 - On another computer in the same network: switch on "Allow apps on other computers in this network" and use the address shown there (port 4920). macOS may ask whether Node may accept connections. The traffic is not encrypted, so only do this on a network you trust.
-- Somewhere on the internet: this computer cannot be reached from there. Run the office on a server, see [Run it on a server](#run-it-on-a-server). The page **Connect your app** then shows the right address. The key is not shown with the demo login.
+- Somewhere on the internet: this computer cannot be reached from there. Run the office on a server, see [Run it on a server](#run-it-on-a-server). The page **Connect your app** then shows the right address. With the demo login it shows a key for testing.
 
 ## Your company
 
@@ -356,7 +380,7 @@ After a meeting the note taker shows how the notes go to everybody who was there
 
 ## Data
 
-Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`, the login of the public address in `data/login.json` (the password only as a hash). Copy `data/` to make a backup. It holds the office key, AI keys, staff and chats, so it must not go to GitHub: `.gitignore` keeps it out. To move the office to another computer, stop it there, copy `data/` into the new folder and start it. This copy and the one in Claude do not exchange data.
+Everything is in `data/`: one JSON file per record in `data/db`, photos in `data/photos`, switches and keys in `data/settings.json`, the accounts of the public address in `data/login.json` (passwords only as a hash). Copy `data/` to make a backup. It holds the office key, AI keys, staff and chats, so it must not go to GitHub: `.gitignore` keeps it out. To move the office to another computer, stop it there, copy `data/` into the new folder and start it. This copy and the one in Claude do not exchange data.
 
 The weather is a stored forecast that ends on 12 January 2027.
 

@@ -3,7 +3,7 @@
 #   ./start-linux.sh           start the office
 #   ./start-linux.sh on        keep it running in the background with pm2, also after a restart of the computer
 #   ./start-linux.sh public    the same, and open it at the public IP address of this server, with a login page (demo login at first)
-#   ./start-linux.sh login     your own email and password for it, instead of the demo login
+#   ./start-linux.sh login     makes you an admin with your own email and password, and ends the demo login
 #   ./start-linux.sh private   close the public address again
 #   ./start-linux.sh off       stop the office (the saved data stays)
 #   ./start-linux.sh status    is it running?
@@ -122,7 +122,7 @@ turn_on() {
 # At the public IP address, behind the login page. $1: demo, or own for an own email and password.
 turn_public() {
   [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && stop "Run this without sudo. It asks for the password itself when it needs it."
-  need_node; local mail= a= b port out show=; local file="${OFFICE_DATA:-$DIR/data}/login.json"
+  need_node; local mail= a= b port out show=
   if [ "$1" = own ]; then
     [ -n "$ASK" ] || stop "Run this in a terminal, it asks for the email and the password."
     while :; do read -r -p "  Your email: " mail; case "$mail" in *?@?*.?*) break ;; esac; echo "  That is not a complete email address."; done
@@ -134,12 +134,9 @@ turn_public() {
     done
     [ -n "$a" ] || { a="$("$NODE" -e 'console.log(require("crypto").randomBytes(12).toString("base64url"))')"; show="$a"; }
     port="$(printf '%s\n%s\n' "$mail" "$a" | "$NODE" app.mjs --login own)" || stop "The login could not be saved."
-  elif [ -f "$file" ] && [ -z "${PUBLIC_PORT:-}" ] && ! grep -q '"demo": true' "$file"; then
-    port="$("$NODE" -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).port)' "$file")"   # keeps the own login
   else
-    [ -f "$file" ] && ! grep -q '"demo": true' "$file" && stop "To change the port and keep your own login: PUBLIC_PORT=${PUBLIC_PORT:-} ./start-linux.sh login"
-    out="$("$NODE" app.mjs --login demo)" || stop "The login could not be saved."
-    read -r mail show port <<< "$out"
+    out="$("$NODE" app.mjs --login public)" || stop "The public address could not be set up."
+    case "$out" in *' '*) read -r mail show port <<< "$out" ;; *) port="$out" ;; esac   # only the port when there are own accounts
   fi
   (turn_on) || exit 1
   public_port >/dev/null || stop "The public address did not open. Port $port may be in use. Try another one: PUBLIC_PORT=4881 ./start-linux.sh $CMD"
@@ -152,6 +149,7 @@ turn_public() {
     echo; echo "  This is the demo login, and everybody can know it. Before you enter anything real, set your own:"
     echo; echo "    ./start-linux.sh login"
   elif [ -n "$show" ]; then echo "  Write the password down, it is not shown again."; fi
+  [ "$1" = own ] && echo "  You are an admin. Add the others in the office under Settings, Users."
   echo
 }
 turn_private() {

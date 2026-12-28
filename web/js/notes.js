@@ -50,7 +50,7 @@ export class Notes {
     return { at: z, here, away: m.people.filter(id => !L.here.has(id)), names: Object.fromEntries(m.people.map(id => [id, this.name(id)])), lines: L.lines.map(l => ({ ...l })), todo };
   }
   // Saves the minutes of every meeting that has ended, once.
-  keep() { const s = this.sim; if (!s.db) return; for (const [id, L] of Object.entries(this.log)) if (L.minutes && !s.hr.meets[id]?.minutes) { s.hr.edit(id, { minutes: L.minutes }); s.emit('minutes', { id, fresh: s.min - L.minutes.at < 20 }); } }
+  keep() { const s = this.sim; if (!s.db || s.lead === false) return; for (const [id, L] of Object.entries(this.log)) if (L.minutes && !s.hr.meets[id]?.minutes) { s.hr.edit(id, { minutes: L.minutes }); s.emit('minutes', { id, fresh: s.min - L.minutes.at < 20 }); } }
   // Meetings with minutes, newest first.
   list() { const s = this.sim, l = Object.values(s.hr.meets).filter(m => m.minutes && !m.off), own = new Set(l.map(m => m.id)); for (const [id, L] of Object.entries(this.log)) if (L.minutes && !own.has(id)) { const m = s.hr.meeting(id); if (m && !m.off) l.push({ ...m, minutes: L.minutes }); } return l.sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start); }
 

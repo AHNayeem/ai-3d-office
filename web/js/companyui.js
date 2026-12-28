@@ -11,13 +11,15 @@ export const COWORDS = {
 };
 export const COERRS = { coName: ['Write the name of the company.', 'কোম্পানির নাম লিখুন।'], coMail: ['Check the email address.', 'ইমেইল ঠিকানাটি দেখুন।'], coWeb: ['Check the website address, for example www.example.com.', 'ওয়েবসাইটের ঠিকানা দেখুন, যেমন www.example.com।'] };
 
+// A small copy of the logo stays in the browser: the loading screen shows it before the saved data is here.
+const small = img => { if (!img) return ''; try { const k = Math.min(1, 240 / Math.max(img.width || 240, img.height || 240)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round((img.width || 240) * k)); c.height = Math.max(1, Math.round((img.height || 240) * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png'); } catch { return ''; } };
 export function companyUi(x) {
   const { org, $, esc, t } = x, url = () => org.co.logo ? '/_blob/' + org.co.logo : null; let D = {}, img = null, from = null;
   // The picture for the 3D signs and the top bar.
   function sync() {
     const u = D.saved || url(); if (u !== from) { from = u; img = null; if (u) { const i = new Image(); i.onload = () => { if (from === u) { img = i; sync(); } }; i.onerror = () => { if (from === u) sync(); }; i.src = u; } }
-    brand.set(org.company, img); x.keep.set('co', org.company); document.title = org.company; const h = document.querySelector('#top h1'), l = h.querySelector('img'); h.querySelector('span').textContent = org.company; h.querySelector('svg').style.display = img ? 'none' : '';
-    if (!img) l?.remove(); else if (l) { if (l.src !== img.src) l.src = img.src; } else { const n = new Image(); n.alt = ''; n.src = img.src; h.prepend(n); }
+    brand.set(org.company, img); x.keep.set('co', org.company); x.keep.set('slogan', org.co.line || ''); if (img || !u) x.keep.set('logo', small(img)); window.Opening?.brand?.(org.company, org.co.line, img?.src); document.title = org.company; const h = document.querySelector('#top h1'), l = h.querySelector('img'); h.querySelector('span').textContent = org.company; h.querySelector('svg').style.display = img ? 'none' : '';
+    if (!img) l?.remove(); else if (l) { if (l.src !== img.src) l.src = img.src; } else { const n = new Image(); n.alt = ''; n.src = img.src; h.querySelector('#logo').append(n); }
   }
   const page = off => { const c = org.co, now = D.prev || (D.drop ? null : D.saved || url());
     return `<p style="margin-top:12px">${t('coP')}</p><label for="co-file">${t('coLogo')}</label><div class="colg"><span>${now ? `<img alt="${t('coLogo')}" src="${esc(now)}">` : '–'}</span><label class="btn q file">${t('coPick')}<input type="file" id="co-file" accept="image/*"${off}></label>${now ? `<button class="btn q" data-k="cologo"${off}>${t('coDrop')}</button>` : ''}</div><p class="note">${t('coLogoP')}</p>

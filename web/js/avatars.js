@@ -1,5 +1,6 @@
 // Realistic people: Microsoft Rocketbox avatars (MIT licence) packed for the web, with shared motion clips.
 import * as THREE from 'three';
+import { hooks } from './kit.js';
 const TYPES = { Float32Array, Int16Array, Int8Array, Uint8Array, Uint16Array };
 // All model files live in people/pack1.js … pack7.js; file(name) gives the bytes of one of them.
 const packs = Promise.all([1, 2, 3, 4, 5, 6, 7].map(i => import(`../people/pack${i}.js`))).then(l => Object.assign({}, ...l.map(m => m.default)));
@@ -18,16 +19,25 @@ export async function loadClips(sex) {
     out[c.name] = new THREE.AnimationClip(c.name, c.D, tr); out[c.name].speed = c.speed;
   } return out;
 }
+// Skin lets a little light through and is softened a bit in colour; hair and cloth hardly shine.
+const DIM = 'reflectedLight.directSpecular *= SHINE; reflectedLight.indirectSpecular *= SHINE;';
+function human(m, k) {
+  m.onBeforeCompile = s => { hooks.lit?.(s); let f = s.fragmentShader; if (k === 'head') f = f.replace('#include <map_fragment>', `#include <map_fragment>
+float sg = dot(diffuseColor.rgb, vec3(.3, .55, .15)), sk = smoothstep(.1, .45, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, .02)) * smoothstep(.02, .1, sg); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(sg), diffuseColor.rgb, .8) * vec3(1.03, 1.03, 1.05), sk);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.1, .055, .04) * sk * irradiance * RECIPROCAL_PI; ${DIM.replaceAll('SHINE', 'mix(.25, .8, smoothstep(.02, .08, sg))')}`);
+    else f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DIM.replaceAll('SHINE', k === 'opacity' ? '.3' : '.55')); s.fragmentShader = f; };
+  m.customProgramCacheKey = () => 'human-' + k; return m;
+}
 const kinds = new Map();
 export function loadLook(id) { if (!kinds.has(id)) kinds.set(id, make(id)); return kinds.get(id); }
 // A second figure from the same model, with its own skin tone.
 const TWINS = { Security_Male_02: ['Security_Male_01', 0x9a9688] };
 async function make(id) {
-  if (TWINS[id]) { const [from, tone] = TWINS[id], o = await loadLook(from); return { ...o, id, mats: o.mats.map((m, i) => { if (o.meta.mats[i] !== 'head') return m; const c = m.clone(); c.color.set(tone); return c; }) }; }
+  if (TWINS[id]) { const [from, tone] = TWINS[id], o = await loadLook(from); return { ...o, id, mats: o.mats.map((m, i) => { if (o.meta.mats[i] !== 'head') return m; const c = m.clone(); c.color.set(tone); return human(c, 'head'); }) }; }
   const { meta, a } = await pack(`${id}.bin`), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(a.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(a.sw, 4, true)); g.setIndex(new THREE.BufferAttribute(a.ix, 1));
   for (const [s, n, m] of meta.groups) g.addGroup(s, n, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.4);
-  const mats = await Promise.all(meta.mats.map(async m => { if (m === 'opacity') { const map = await pic(`${id}_opacity.webp`, true); return new THREE.MeshStandardMaterial({ map, roughness: .62, alphaTest: .42, side: THREE.DoubleSide }); } const k = m === 'head' || m === 'equipment' ? m : 'body', [map, n] = await Promise.all([pic(`${id}_${k}.jpg`, true), pic(`${id}_${k}_n.jpg`)]); return new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: k === 'head' ? .6 : .82 }); }));
+  const mats = await Promise.all(meta.mats.map(async m => { if (m === 'opacity') { const map = await pic(`${id}_opacity.webp`, true); return human(new THREE.MeshStandardMaterial({ map, roughness: .62, alphaTest: .42, side: THREE.DoubleSide }), m); } const k = m === 'head' || m === 'equipment' ? m : 'body', [map, n] = await Promise.all([pic(`${id}_${k}.jpg`, true), pic(`${id}_${k}_n.jpg`)]); return human(new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: k === 'head' ? .54 : .84 }), k); }));
   return { id, meta, g, mats };
 }
 export function person(look) {
@@ -60,4 +70,4 @@ export function faceMap(r, look, img, fit) {
   for (const f of [1, 0]) { U.flat_.value = f; lab.quad.visible = !!f; lab.head.visible = !f; r.render(lab.scene, lab.cam); } r.setRenderTarget(old); r.autoClear = auto; ph.dispose(); lab.head.geometry = new THREE.BufferGeometry(); return rt;
 }
 // Give a figure its own head texture, or the standard one again when rt is null.
-export function dress(av, look, rt) { const m = av.mesh, h = look.meta.mats.indexOf('head'); if (av.own) { av.own.mat.dispose(); av.own.rt.dispose(); av.own = null; } if (!rt) { m.material = look.mats; return; } const mat = look.mats[h].clone(); mat.map = rt.texture; mat.normalScale.setScalar(.45); m.material = look.mats.map((q, i) => i === h ? mat : q); av.own = { mat, rt }; }
+export function dress(av, look, rt) { const m = av.mesh, h = look.meta.mats.indexOf('head'); if (av.own) { av.own.mat.dispose(); av.own.rt.dispose(); av.own = null; } if (!rt) { m.material = look.mats; return; } const mat = human(look.mats[h].clone(), 'head'); mat.map = rt.texture; mat.normalScale.setScalar(.45); m.material = look.mats.map((q, i) => i === h ? mat : q); av.own = { mat, rt }; }

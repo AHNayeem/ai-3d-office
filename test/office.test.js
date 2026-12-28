@@ -136,7 +136,7 @@ test('days are recorded without the page', async () => {
 });
 
 test('device settings made in the page change what other apps read', async () => {
-  const one = async q => (await (await api('get_devices' + q)).json()), a = await one(''); assert.equal(a.sampleReadings, true); assert.equal(new Set(a.devices.map(d => d.system)).size, 11); assert.equal(a.emergencyOverride, false);
+  const one = async q => (await (await api('get_devices' + q)).json()), a = await one(''); assert.equal(a.sampleReadings, true); assert.equal(new Set(a.devices.map(d => d.system)).size, 12); assert.ok(a.devices.some(d => d.system === 'face')); assert.equal(a.emergencyOverride, false);
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date()); assert.equal((await local('/db/app/devices', { method: 'PUT', body: JSON.stringify({ date: day, base: { 'light:fin': 'off' }, log: [{ at: 0, k: 'alarm', v: true }, { at: 0, k: 'cam:it', v: 'off' }] }) })).ok, true);
   const b = await one(''); assert.equal(b.emergencyOverride, true); assert.ok(b.rooms.every(r => r.lightOn && !r.acRunning)); assert.ok(b.devices.filter(d => d.system === 'door').every(d => d.access === 'held_open')); assert.equal(b.devices.find(d => d.id === 'cam:it').setting, 'off');
   assert.equal((await one('?system=door&room=finance')).devices.length, 1); assert.equal((await api('get_devices?room=nowhere')).status, 422);

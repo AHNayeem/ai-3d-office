@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { M } from './kit.js';
 import { FH } from './plan.js';
 
-const LOT = { x0: 38.4, z0: 5.4, w: 2.75, n: 5 }, Y = -.24, ROW = [8.1, 19.3], AISLE = 13.7, GATE = 49.4, ROAD = 41;
+const LOT = { x0: 40.6, z0: 5.4, w: 2.75, n: 5 }, Y = -.24, ROW = [8.1, 19.3], AISLE = 13.7, GATE = 51.6, ROAD = 41;
 export const slotAt = i => [LOT.x0 + LOT.w * (i % LOT.n + .5), ROW[i < LOT.n ? 0 : 1]];
 function sign(text, w, h, bg, fg = '#fff') { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const l = text.split('\n'); l.forEach((s, i) => { g.font = `700 ${Math.round(c.height / (l.length + .7))}px "Anek Bangla",Arial,sans-serif`; g.fillText(s, 256, c.height * (i + .5) / l.length + 4, 480); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); }
 
@@ -33,7 +33,7 @@ export class Lot {
 export class Heat {
   constructor(scene) { this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.m = new Map(); }
   show(rooms, mode, floor) {
-    this.g.visible = !!mode; if (!mode) return; const on = new Set(); for (const q of rooms) { if (!q.r || (q.f || 0) !== floor) continue; on.add(q.id); let m = this.m.get(q.id); if (!m) { const [x0, z0, x1, z1] = q.r; m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - .15, z1 - z0 - .15), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, (q.f || 0) * FH + .035, (z0 + z1) / 2); m.userData.noAO = true; m.renderOrder = 2; this.g.add(m); this.m.set(q.id, m); } const k = mode === 'air' ? Math.min(1, Math.max(0, (q.co2 - 430) / 750)) : q.fill; m.material.color.setHSL(.36 - .36 * k, .85, .45); }
+    this.g.visible = !!mode; if (!mode) return; const on = new Set(); for (const q of rooms) { if (!q.r || (q.f || 0) !== floor) continue; on.add(q.id); let m = this.m.get(q.id); if (!m) { const [x0, z0, x1, z1] = q.r; m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - .15, z1 - z0 - .15), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, (q.f || 0) * FH + .035, (z0 + z1) / 2); m.userData.noAO = true; m.renderOrder = 2; this.g.add(m); this.m.set(q.id, m); } const k = mode === 'air' ? Math.min(1, Math.max(0, (q.co2 - 430) / 750)) : q.fill; mode === 'zone' ? m.material.color.setHSL(q.hue, .62, .5) : m.material.color.setHSL(.36 - .36 * k, .85, .45); m.material.opacity = mode === 'zone' ? .42 : .5; }
     for (const [id, m] of this.m) m.visible = on.has(id);
   }
 }

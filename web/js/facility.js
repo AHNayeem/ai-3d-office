@@ -56,7 +56,7 @@ export class Facility {
   }
   // When a repair is finished, in minutes since 1970. One that needs a part waits until CPD has handed the part over.
   fixEnd(q) { const at = Date.parse(q.date) / 6e4 + q.at, p = q.part && this.sim.buy.raw(q.part); if (!p) return at + 45; if (p.dec && p.dec.s !== 'ok') return p.dec.at + 45; const t = this.sim.buy.times(p).hand; return t == null ? Infinity : t + 45; }
-  get fixer() { return this.sim.person('h7')?.id || this.people.find(s => !s.svc)?.id; }
+  get fixer() { const h = this.sim.person('h7'); return this.sim.staff.find(s => s.job === 'it' && !this.sim.plans[s.id]?.absent)?.id || (h && (!h.job || h.job === 'it') ? h.id : null) || this.people.find(s => !s.svc)?.id; }
   report(text, room, more) { const t = String(text).trim().slice(0, 140); if (!t) return null; const q = { id: 'f' + id(), en: t, bn: t, room: room || 'recep', date: this.sim.date, at: Math.floor(this.sim.min), ...more }; this.d.fixes[q.id] = q; this.save(); return q; }
 
   /* notices */

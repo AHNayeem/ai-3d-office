@@ -4,6 +4,7 @@ import { M, Batch, tex, speckle, rng } from './kit.js';
 import { leaf, W, D } from './plan.js';
 import { buildLot, Lot } from './facility3d.js';
 import { flagPole, inuksuk, parliament, schoolBus, street, wave, wilds } from './canada.js';
+import { town } from './town.js';
 
 const PI = Math.PI, ROAD0 = 33.6, ROAD1 = 43.2, MID = (ROAD0 + ROAD1) / 2;
 export const LANES = [{ z: ROAD0 + 2.5, dir: -1 }, { z: ROAD1 - 2.5, dir: 1 }]; // Canada drives on the right
@@ -41,13 +42,13 @@ export function buildSky(scene) {
     fragmentShader: `varying vec3 d; uniform float t, cover, day; uniform vec3 low; float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() { vec3 v = normalize(d); float up = max(v.y, 0.); vec3 c = mix(low, mix(vec3(.004, .008, .02), vec3(.1, .27, .62), day), smoothstep(0., .55, up) * (1. - cover * .85)); vec2 p = v.xz / (up + .12) * 1.1 + vec2(t * .006, t * .002); float f = n(p) * .5 + n(p * 2.1 + 7.) * .27 + n(p * 4.3 + 3.) * .15 + n(p * 8.7) * .08;
         float e = mix(.78, .22, cover), k = smoothstep(e, e + .24, f) * smoothstep(.02, .2, up); vec3 w = mix(vec3(.012, .015, .022), mix(vec3(.95), vec3(.42, .45, .49), cover * (.45 + .55 * f)), day); gl_FragColor = vec4(mix(c, w, k * .92), 1.); }` })); dome.renderOrder = -5; dome.frustumCulled = false; dome.userData.noAO = true; scene.add(dome);
-  const N = 5200, a = new Float32Array(N * 6), r = rng(9); for (let i = 0; i < N; i++) { let x, z; do { x = -34 + r() * 108; z = -22 + r() * 82; } while (x > -.8 && x < W + .8 && z > -.8 && z < D + .9); const y = r() * 20; a.set([x, y, z, x, y, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('end', new THREE.BufferAttribute(Float32Array.from({ length: N * 2 }, (_, i) => i % 2), 1));
+  const N = 5200, a = new Float32Array(N * 6), r = rng(9); for (let i = 0; i < N; i++) { let x, z; do { x = -34 + r() * 108; z = -22 + r() * 82; } while (x > -.8 && x < W + 3.8 && z > -.8 && z < D + .9); const y = r() * 20; a.set([x, y, z, x, y, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('end', new THREE.BufferAttribute(Float32Array.from({ length: N * 2 }, (_, i) => i % 2), 1));
   const R = { t: { value: 0 }, wind: { value: .1 }, a: { value: 0 } }, rain = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: R, vertexShader: 'attribute float end; uniform float t, wind; void main() { vec3 p = position; p.y = mod(p.y - t * 15., 20.) - .3 + end * .55; p.x += end * wind * .55; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }', fragmentShader: 'uniform float a; void main() { gl_FragColor = vec4(.72, .8, .88, a); }' })); rain.frustumCulled = false; rain.userData.noAO = true; rain.visible = false; scene.add(rain);
   return { set(w, day, low, cam, t) { U.t.value = R.t.value = t; U.cover.value = w.cloud; U.day.value = day; U.low.value.copy(low); dome.position.set(cam.x, 0, cam.z); rain.visible = w.rain > .02; R.a.value = (.16 + w.rain * .34) * (.35 + day * .65); R.wind.value = Math.min(.5, w.wind / 60); g.setDrawRange(0, Math.floor(N * (.3 + w.rain * .7)) * 2); for (const [m, r0] of wet) m.roughness = r0 - Math.min(1, w.rain * 1.6) * (r0 - .28); } };
 }
 const wet = [];
 export function buildWorld(scene) {
-  const b = new Batch(), o = b.at(), grass = mat({ map: tex(speckle([104, 158, 58], [62, 112, 40], 9, 16)), roughness: 1 }, 7), pave = mat({ map: tex(speckle([190, 183, 172], [160, 153, 143], 6, 12)), roughness: .9 }, 3), asphalt = mat({ map: tex(speckle([88, 91, 94], [64, 67, 70], 12, 32)), roughness: .92 }, 4), bike = mat({ map: tex(speckle([66, 158, 98], [44, 128, 76], 14, 24)), roughness: .85 }, 4); wet.push([pave, .9], [asphalt, .92], [bike, .85]); const white = mat({ color: 0xf1f1ec, roughness: .8 }), yellow = mat({ color: 0xf0b429, roughness: .8 }), kerb = mat({ color: 0xaaa79f, roughness: .9 });
+  const b = new Batch(), o = b.at(), grass = mat({ map: tex(speckle([126, 146, 96], [92, 116, 72], 9, 16)), roughness: 1 }, 7), pave = mat({ map: tex(speckle([190, 183, 172], [160, 153, 143], 6, 12)), roughness: .9 }, 3), asphalt = mat({ map: tex(speckle([88, 91, 94], [64, 67, 70], 12, 32)), roughness: .92 }, 4), bike = mat({ map: tex(speckle([66, 158, 98], [44, 128, 76], 14, 24)), roughness: .85 }, 4); wet.push([pave, .9], [asphalt, .92], [bike, .85]); const white = mat({ color: 0xf1f1ec, roughness: .8 }), yellow = mat({ color: 0xf0b429, roughness: .8 }), kerb = mat({ color: 0xaaa79f, roughness: .9 });
   const X0 = -110, XL = 260, cx = 20;
   o.box(grass, 420, .1, 420, cx, -.46, 20); o.box(pave, W + 1.4, .14, 2.3, W / 2, -.2, D + 1.25); o.box(pave, 4.8, .14, 3.4, 23.3, -.2, D + 3.7); o.box(pave, XL, .16, 2.8, cx, -.24, 29.8); o.box(pave, 5, .12, D + 6, -2.9 + -1.2, -.4, 14);
   o.box(bike, XL, .1, 1.9, cx, -.24, 32.2); o.box(kerb, XL, .18, .22, cx, -.26, 33.35); o.box(asphalt, XL, .1, ROAD1 - ROAD0, cx, -.3, MID); o.box(kerb, XL, .18, .25, cx, -.26, ROAD1 + .15); o.box(pave, XL, .16, 3, cx, -.24, ROAD1 + 1.8);
@@ -73,7 +74,7 @@ export function buildWorld(scene) {
   for (let x = 4; x < 43; x += 2.2) if (Math.abs(x - 23) > 5) o.box(M.leafDark, 1.9, .9, .8, x, -.3, 46.6, { r: .25 }); for (const x of [-1.5, 47.5]) o.box(kerb, 1, 1.2, 10, x, -.3, 52, { r: .05 });
   /* in front of the office: flags, letter box, street sign and stone figure */
   flagPole(scene, o, 20.35, 28.1, 6.4, 2.3); flagPole(scene, o, 25.95, 28.1, 6.4, 2.3); street(o); inuksuk(o.at(31, 26.9, 0, -.36));
-  buildLot(o, scene, asphalt, white, kerb); b.build(scene); wilds(scene); const lot = new Lot(scene, carMesh);
+  buildLot(o, scene, asphalt, white, kerb); b.build(scene); wilds(scene); town(scene, pave); const lot = new Lot(scene, carMesh);
 
   /* trees */
   // Only a few small ones, away from the walls, so that nothing stands in front of the office.

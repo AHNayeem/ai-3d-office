@@ -333,7 +333,7 @@ console.log(structuredContent);
 | `get_purchases` | purchases of CPD: step, quotations, supplier, taka, who approved when, budget, furniture and devices bought (sample data) |
 | `get_services` | parking, parcels, supplies, repairs, notices, air quality, evacuation drills, lunch, birthdays and holidays (sample data) |
 | `get_solar` | solar power now, battery, grid, today by half hour, the last office days |
-| `get_devices` | all smart device systems, room by room: people, temperature, AC, lights, doors, cameras, network, safety, displays, vacuums, solar |
+| `get_devices` | all smart device systems, room by room: people, temperature, AC, lights, doors, face readers, cameras, network, safety, displays, vacuums, solar |
 | `get_energy` | electricity today by use, room and half hour, and the last office days |
 | `get_salary_sheet` | salaries, only while the owner has switched them on |
 
@@ -370,6 +370,29 @@ Its model is Claude Opus 5.6, which needs 30-day data retention at Anthropic. If
 
 Reading answers aloud uses the voices of your computer, and dictation uses your browser, which may send the sound to its maker.
 
+## Tour, cameras and demonstrations
+
+| What | Where |
+| --- | --- |
+| The menu with everything in groups: look around, rooms and floors, work, smart office, view and picture, settings | The Menu button at the top left. It opens and closes. |
+| Tour of about five minutes, with a recorded voice and subtitles in English or Bangla | Auto tour, at the top or in the menu. The chapters, back, pause, next, voice on or off and the language are on the tour card. After office hours the tour shows a sample morning; the real records do not change. |
+| Go inside a room and look around at eye level, 360 degrees | Menu, Rooms and floors, or Go inside on a room. Drag to look around, scroll or pinch to zoom, walk with the joystick or W A S D. |
+| Full screen, zoom, north, day or night | The buttons at the right edge |
+| Cinematic camera, floor plan | Menu, Look around |
+| Full walls, ceiling, people, AI agents, zone colours, empty office | Menu, View and picture |
+| Picture quality: Auto, Low, Medium, High, Ultra | Menu, View and picture. Choose Low if the picture is slow. |
+| Walk somebody around | Menu, Look around, or the button on a person's page. Joystick, or W A S D and the arrows, Shift to run. Views: portrait, side, 360 degrees. |
+| Fire in the coffee shop, small smoke on the balcony | Office, Fire and smoke. Nobody outside is called or written to. |
+| Eight AI agents: Pahara (doors), Apon (visitors), Jonaki (lights), Shitol (AC), Panji (calendar), Kolom (meeting notes), Dak (messages), Urja (power) | Office, AI agents. Their lights move in the 3D office when they do something. |
+| Visitor kiosk: code, photo only after a yes, the host's answer, a pass for certain rooms | Office, Visitor kiosk. Under Meetings, Visitors you can have the office ask you before every visitor. |
+| Map, plan and devices of a room | Click a room name |
+
+The voice of the tour and of the fire and smoke alarm is recorded and lies in `web/voice`, so it sounds the same on every device and needs no internet. The recorded texts are in `web/js/narration.js`; a changed text needs a new recording. Browsers play sound only after a click on the page.
+
+You can also tell the Command button: "start the tour", "agun er demo dekhao", "floor plan dekhao", "Rafi ke hatao".
+
+The first floor above the ground floor has a balcony, an experience centre and a tender team. An office saved earlier gets the tender team once; you can change or delete it under Settings, Team.
+
 ## Commands
 
 The **Command** button (or Ctrl+K) takes orders and questions for the whole office, typed or spoken, in English, Bangla or Banglish. Without an AI it answers questions about the office. With an AI connected it answers any question.
@@ -388,6 +411,26 @@ The readings of the smart devices and the solar plant are samples, worked out fr
 
 ## Latest changes
 
+- 29 December 2026: the guided tour no longer goes black between two scenes. The camera glides over to the next place when the way is free; otherwise one picture melts into the next while both keep moving forward. English and Bangla.
+- 28 December 2026: every command can be seen in the 3D office. Whoever it is for stands up, answers and does it: fetches the papers and starts the task, comes to the room, reads the mail, phones the suppliers, walks to the fault. Also "Tania ke uthe darate bolo", "Habib ke hat tule hi bolte bolo", "Arif ke baranda te jete bolo". People in a meeting or at lunch go back there afterwards.
+- 28 December 2026: another responsibility for anybody, in the settings of the person (Kind of work) or by command: "Lipi er dayitto data analysis koro". Job title, purpose, skills and the daily tasks follow from that moment, and new work of that kind goes to them. Your own words work too. Robots can also guide visitors, take meeting notes, serve or clean; guide and note taker are one robot each, so two robots change places.
+- 28 December 2026: the look of the robots can be changed: four heads, accent and body colour, or a human figure. In the robot's settings or by command: "Nova er rong lal koro".
+- 28 December 2026: reception with two chairs. Daniel Carter does the desk work, Emily Brooks stands up for whoever comes, talks to them and walks them to the lounge. Each covers the breaks of the other. An office that renamed the two earlier receptionists keeps its own people.
+- 28 December 2026: the CEO monitor is open when the page loads on a computer; the cross closes it. The device list at the lower right has a Hide and Show button, which is remembered.
+- 28 December 2026: new interior. Solid partitions with dark caps and glass where it is needed, oak and carpet floors, warmer light with real shadows, more furniture. A verandah along the lounge side with chairs, a swing and a view of the street (Menu, Rooms and floors, or "baranda dekhao").
+- 28 December 2026: face recognition at the door of every department, a device system of its own under Smart office, with who was recognised last. Sample readings, like the other devices.
+- 28 December 2026: Portrait, Side, 360 and Walk for every person, on the card above the head and under Menu, Walk somebody around.
+- 28 December 2026: after office hours the 3D office shows a sample day, marked as such at the top. Attendance and records are not touched, and one press shows the real time.
+- 28 December 2026: new recording of the Bangla voice with livelier pacing and a cleaner sound.
+- 28 December 2026: a loading screen with the company's logo, name and slogan (Settings, Company) and a bar that follows what has really arrived.
+- 28 December 2026: digital displays with live figures: a touch table in the reception, wall displays in the IT room (power, solar battery, temperature), HR (attendance), Finance, Software Development (task board) and the meeting room, and a display with the company's logo at the lounge. They show the same figures as the dashboard, in English or Bangla, and are switched on and off with the other displays under Smart office.
+- 28 December 2026: two fingers on the trackpad now always bring the office nearer. Before, when the pinch began on a room name or a panel, the browser enlarged the whole page and the controls slid out of the window.
+- 28 December 2026: streets in Canadian styles around the office: wooden row houses, Victorian brick houses, a main street with shops, stone houses, a railway hotel, glass towers. Their windows light up at night.
+- 28 December 2026: dark glass style with teal instead of blue, also on the login page. The logo and Menu are one button; the open menu shows the company's logo and name.
+- 28 December 2026: the day and night button works at any hour. It shows the other light and goes back to the clock on the second press. Also by command: "day mode dao", "night mode koro".
+- 28 December 2026: the office is easy to see at night. The rooms are lit in the picture after dark, also when the 8 pm rule has switched the lights off. Lighting status and energy figures do not change by this.
+- 28 December 2026: new look and movement. Softer light worked out ahead, real materials, new furniture, displays, ceilings and glass partitions; people move their hands while they explain. The picture no longer stops when the view moves. A menu at the top left holds everything. Inside a room you stand at eye level, look around 360 degrees and walk with the joystick. Full screen button at the right edge. New tour with calm camera moves and a recorded female voice in English and Bangla.
+- 28 December 2026: guided tour with a voice, fire and smoke demonstrations, eight AI agents, visitor kiosk with QR code, walking somebody around, cinematic camera, floor plan, layers, picture quality, full screen, room map and plan, experience centre, server racks, tender team, balcony.
 - 28 December 2026: the buttons next to the close button no longer touch it (Command panel, Settings).
 - 28 December 2026: accounts for several people, working at the same time, and the picture in the browser tab.
 
@@ -395,4 +438,4 @@ The readings of the smart devices and the solar plant are samples, worked out fr
 
 `app.mjs` is built from `server/`, and the page is in `web/`. To change the server: `npm install`, edit `server/`, `npm run build`, `npm test`. Settings by environment: `PORT` (port), `OFFICE_DATA` (another data folder), `PUBLIC_PORT` (port of the login page, with `--login`), `OFFICE_NO_BROWSER=1` (does not open a browser), `OFFICE_BACKGROUND=1` (for a service: no browser, and it ends when `app.mjs` changes so that the service starts the new version).
 
-Three.js (MIT), Anek Bangla and Poppins (OFL) and Microsoft Rocketbox avatars (MIT) keep their licenses next to their files.
+Three.js (MIT), Anek Bangla, Barlow Condensed and Poppins (OFL) and Microsoft Rocketbox avatars (MIT) keep their licenses next to their files. The recorded voices were made with Kokoro 82M (Apache 2.0, English) and AI4Bharat Indic-TTS with the Vocos vocoder of BSC-LT (MIT and Apache 2.0, Bangla); see `web/voice/CREDITS.txt`.

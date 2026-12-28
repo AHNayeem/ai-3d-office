@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeMaterials, M } from './kit.js';
-import { buildOffice, buildUpper, furnishLounge, lightFloor, lifts, ROOMS, roomAt, outer, lamps, seats, W, D, FH, LIFT, PUNCH, DOOR, isFree, open, doors, dimScreens } from './plan.js';
+import { makeMaterials, M, ready } from './kit.js';
+import { Post } from './post.js';
+import { Field, F as LIGHT } from './field.js';
+import { buildCeiling, lampsOf, LOW } from './ceiling.js';
+import { buildOffice, buildUpper, furnishLounge, lightFloor, lifts, ROOMS, roomAt, outer, lamps, seats, W, D, FH, LIFT, PUNCH, DOOR, isFree, open, doors, dimScreens, readers, faceOf } from './plan.js';
 import { Walk } from './walk.js';
+import { CAMERA } from './camera.js';
+import { PERFORM } from './perform.js';
 import { brand, fit } from './brand.js';
 import { clocks, drawLeaf } from './canada.js';
 import { Heat } from './facility3d.js';
@@ -17,6 +18,7 @@ import { buildWorld, buildSky } from './world.js';
 import { sunTimes } from './sky.js';
 import { loadClips, loadLook, faceMap, dress } from './avatars.js';
 import { wrap } from './robe.js';
+import { KIOSK } from './kiosk3d.js';
 import { Actor, cupMesh, plateMesh, isSitting } from './people.js';
 import { TALKS, GROUP } from './chatter.js';
 import { SYSTEMS, roomsOf } from './devices.js';
@@ -28,32 +30,34 @@ export const LOOKS = ['Business_Male_01', 'Business_Male_02', 'Business_Male_03'
 
 export const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture')); i.src = src; });
 
-const pickOf = l => l[Math.floor(Math.random() * l.length)], hashed = s => [...s].reduce((n, c) => n + c.charCodeAt(0), 0) % 2;
+const SCREEN = new THREE.Vector3(27.6, 1.75, .15), pickOf = l => l[Math.floor(Math.random() * l.length)], hashed = s => [...s].reduce((n, c) => n + c.charCodeAt(0), 0) % 2;
+// Everything that needs another figure when it changes.
+const shape = s => s.kind === 'robot' ? [s.look, s.body, s.style, s.tint, s.shell, s.svc].join('|') : s.look;
 export class View {
   constructor(canvas, layer) {
-    this.canvas = canvas; this.layer = layer; this.night = false; this.labels = true; this.devOn = new Set(); this.floor = 0; this.boss = null;
+    this.canvas = canvas; this.layer = layer; this.sky2 = ''; this.labels = true; this.layers = { walls: false, ceiling: false, people: true, zones: false, empty: false }; this.quality = 'auto'; this.devOn = new Set(); this.floor = 0; this.boss = null;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
     const s = this.scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), .03).texture; s.environmentIntensity = .5; s.background = new THREE.Color(0xbfd9ea); s.fog = new THREE.Fog(0xbfd9ea, 90, 230);
     this.cam = new THREE.PerspectiveCamera(32, 1, .5, 420); this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { screenSpacePanning: false, enableDamping: true, dampingFactor: .08, minDistance: 4, maxDistance: 100, minPolarAngle: .12, maxPolarAngle: 1.45, zoomSpeed: .8, rotateSpeed: .6 }); this.ctl.addEventListener('start', () => { this.fly = null; this.follow = null; this.onManual?.(); });
-    const sun = this.sun = new THREE.DirectionalLight(0xfff0da, 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 27, bottom: -27, near: 5, far: 110 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 3; sun.target.position.set(CX, 0, CZ + 4); s.add(sun, sun.target); this.hemi = new THREE.HemisphereLight(0xf3f8ff, 0xb9a88f, .55); s.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xfff0da, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 27, bottom: -27, near: 5, far: 110 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 3; sun.target.position.set(CX, 0, CZ + 4); s.add(sun, sun.target); this.hemi = new THREE.HemisphereLight(0xf3f8ff, 0xb9a88f, .55); s.add(this.hemi);
     makeMaterials(); buildOffice(s); this.world = buildWorld(s); this.heat = new Heat(s); this.heatOn = null; this.sky = buildSky(s); this.wx = { cloud: 0, rain: 0, fog: 0, wind: 6 }; this.wxGoal = null; this.dev = {}; this.devTags = []; this.actors = new Map();
-    this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); this.comp.addPass(new RenderPass(s, this.cam));
-    const ao = this.ao = new GTAOPass(s, this.cam, 4, 4); ao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 12, distanceFallOff: 1 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
-    const hide = ao.overrideVisibility.bind(ao); ao.overrideVisibility = () => { hide(); s.traverse(o => { if (o.userData.noAO) o.visible = false; }); }; this.comp.addPass(ao); this.comp.addPass(new OutputPass());
+    this.comp = new Post(r, s, this.cam); this.ao = this.comp.ao; this.field = new Field(r); r.shadowMap.autoUpdate = false; this.ceils = {};
     this.ray = new THREE.Raycaster(); this.floors = []; this.roomTags = []; this.cups = {}; this.plates = {}; this.orders = []; this.dirt = []; this.talks = []; this.greet = null; this.card = null;
     let down; canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]); canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) this.pick(e); });
-    this.walk = new Walk(this); this.pcs = []; this.pool = []; this.ceiling(); this.px = Math.min(devicePixelRatio, 1.75); this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.resize(); this.home(true);
+    this.walk = new Walk(this); this.lead = null; this.cine = null; this.plan = false; this.cut = new Set(); // cut: rooms without power
+     this.pcs = []; this.pool = []; this.ceiling(); this.px = Math.min(devicePixelRatio, 1.5); this.pad = { l: 0, r: 0, t: 0, b: 0 }; this.resize(); this.home(true);
   }
-  // Ceiling with light panels, seen only while walking.
   ceiling() {
-    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#d9d6cf'; x.fillRect(0, 0, 512, 512); x.strokeStyle = '#bdb9b1'; x.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.strokeRect(i * 128, j * 128, 128, 128); x.shadowColor = '#fff8e8'; x.shadowBlur = 26; x.fillStyle = '#fffdf6'; x.fillRect(142, 156, 228, 72);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 3.6, D / 3.6); t.anisotropy = 8; const m = this.ceil = new THREE.Mesh(new THREE.PlaneGeometry(W + .2, D + .2), new THREE.MeshBasicMaterial({ map: t })); m.rotation.x = Math.PI / 2; m.visible = false; this.scene.add(m);
     // flat roof and the company sign, for when you stand outside
     const g = this.roof = new THREE.Group(), slab = new THREE.Mesh(new THREE.BoxGeometry(W + .7, .34, D + .8), new THREE.MeshStandardMaterial({ color: 0x2b2f34, roughness: .6 })); slab.position.set(CX, .19, CZ); const k = document.createElement('canvas'); k.width = 1024; k.height = 160; const q = k.getContext('2d'); q.fillStyle = '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle'; const s = new THREE.CanvasTexture(k); s.colorSpace = THREE.SRGBColorSpace; s.anisotropy = 8; brand.add(b => { q.clearRect(0, 0, 1024, 160); const [lw, lh] = b.logo ? fit(b.logo, 230, 148) : [124, 124]; let f = 102, tw; do { q.font = `700 ${f}px "Anek Bangla",Arial,sans-serif`; f *= .96; } while ((tw = q.measureText(b.name).width) > 980 - lw); const l = 512 - (lw + 20 + tw) / 2; if (b.logo) q.drawImage(b.logo, l, 80 - lh / 2, lw, lh); else drawLeaf(q, l + 62, 80, 124); q.fillStyle = '#fff'; q.fillText(b.name, l + lw + 20 + tw / 2, 88); s.needsUpdate = true; }); const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.4, .84), new THREE.MeshBasicMaterial({ map: s, transparent: true })), back = new THREE.Mesh(new THREE.BoxGeometry(5.8, .95, .1), slab.material); back.position.set(23.2, .5, D + .44); sign.position.set(23.2, .5, D + .5); g.add(slab, back, sign); g.visible = false; this.scene.add(g);
   }
   // Start or stop walking through the office in first person.
-  stroll(on) { const w = this.walk; if (on === w.on) return; this.follow = this.fly = null; this.watching = null; this.ctl.enabled = !on; this.cam.fov = on ? 64 : 32; this.cam.near = on ? .07 : .5; if (on) w.start(this.floor); else { w.stop(); this.go(w.f); this.home(true); } this.ceil.visible = this.roof.visible = on; this.outs = null; this.levels(); this.shift(); }
+  stroll(on) { const w = this.walk; if (on === w.on) return; this.calm(); this.follow = this.fly = null; this.watching = null; this.ctl.enabled = !on; this.cam.fov = on ? 64 : 32; this.cam.near = on ? .07 : .5; if (on) w.start(this.floor); else { w.stop(); this.go(w.f); this.home(true); } this.shell(); this.outs = null; this.levels(); this.shift(); }
+  // Go into a room and look around in it.
+  enter(id) { const o = ROOMS.find(r => r.id === id); if (!o) return false; if (!this.walk.on) this.stroll(true); const f = o.f || 0; if (this.floor !== f) { this.floor = f; lightFloor(f); this.onFloor?.(); } this.walk.into(o); this.shell(); this.outs = null; this.levels(); return true; }
   ride(f) { this.floor = f; this.walk.lift(f); lightFloor(f); this.levels(); this.onFloor?.(); }
+  // Step out on the verandah and look over the lawn.
+  verandah() { if (!this.walk.on) this.stroll(true); if (this.floor) { this.floor = 0; lightFloor(0); this.onFloor?.(); } Object.assign(this.walk, { f: 0, x: 36.95, z: 13.9, yaw: Math.PI + .62, pitch: -.12, path: null, goal: null, vel: [0, 0] }); this.walk.apply(); this.shell(); this.outs = null; this.levels(); }
   // What was clicked: a PC, a person or a room. Only the floor that is shown counts, so a click never changes the floor.
   pick(e) { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), this.cam); const w = this.walk, mk = this.ray.intersectObjects(Object.values(this.dev).flatMap(l => l.filter(g => g.visible).flatMap(g => g.children.flatMap(q => q.children.filter(m => m.userData.list && (!w.on || this.devOn.has(m.userData.list[0].type)))))), false)[0]; if (mk) return this.onDevice?.(mk.object.userData.list[mk.instanceId]); const h = this.ray.intersectObjects([...this.actors.values()].filter(a => a.group.visible && a.floor === this.floor && !a.who.quiet).map(a => a.hit), false)[0], s = this.ray.intersectObjects(this.pcs.filter(m => m.userData.f === this.floor), false)[0]; if (s && (!h || s.distance < h.distance + (w.on ? .4 : 0)) && s.distance < (w.on ? 12 : 26)) return this.onScreen?.(s.object.userData.pc); if (h) return this.onPerson?.(h.object.userData.actor.who.id);
     const sp = this.scene.userData.solar; if (sp && !this.floor && this.ray.intersectObject(sp, false)[0] && !this.ray.intersectObjects(this.floors.filter(m => !m.userData.room.f), false)[0]) return this.onSolar?.();
@@ -66,7 +70,7 @@ export class View {
     const list = org.floors.slice(1).map(f => ({ id: f.id, label: f.name, slots: org.slots(f.id).map(q => { const n = nameOf(q.id); return { id: q.id, dept: n.dept, kind: n.kind, name: [n.en, n.bn] }; }) })), key = JSON.stringify(list);
     if (key !== this.key) { this.key = key; this.upper = buildUpper(this.scene, list); for (const [k, c] of Object.entries(this.cups)) if (!seats[k] || seats[k].f) { this.scene.remove(c); delete this.cups[k]; } }
     for (const m of this.floors) { this.scene.remove(m); m.geometry.dispose(); } this.floors = ROOMS.map(o => { const [a, b, c, d] = o.r, m = new THREE.Mesh(new THREE.BoxGeometry(c - a, .1, d - b), new THREE.MeshBasicMaterial({ visible: false })); m.position.set((a + c) / 2, (o.f || 0) * FH, (b + d) / 2); m.userData.room = o; m.updateMatrixWorld(); this.scene.add(m); return m; });
-    for (const t of this.roomTags) t.e.remove(); this.roomTags = ROOMS.map(o => { const e = document.createElement('button'); e.className = 'tag room'; e.onclick = () => this.onRoom?.(o.id); this.layer.append(e); const [a, b, c, d] = o.r; return { o, e, v: new THREE.Vector3((a + c) / 2, (o.f || 0) * FH + 3, b + (d - b) * .3), pr: 5 }; });
+    for (const t of this.roomTags) t.e.remove(); this.roomTags = ROOMS.map(o => { const e = document.createElement('button'); e.className = 'tag room'; e.onclick = () => this.onRoom?.(o.id); this.layer.append(e); const [a, b, c, d] = o.r; return { o, e, v: new THREE.Vector3((a + c) / 2, (o.f || 0) * FH + 3, b + (d - b) * .3), pr: 5 }; }); { const e = document.createElement('button'); e.className = 'tag room'; e.onclick = () => this.onVerandah?.(); this.layer.append(e); this.roomTags.push({ o: { id: 'ver', f: 0, ver: 1 }, e, v: new THREE.Vector3(37.8, 3, 17.5), pr: 4 }); }
     this.buildDevices(); if (this.floor >= org.floors.length) this.go(0); else { lightFloor(this.floor); this.levels(); }
   }
   // A click area over the monitors of every desk that belongs to somebody.
@@ -85,14 +89,14 @@ export class View {
     const w = this.walk; let best = null, bs = 2.5; if (this.org.floors.length > 1 && Math.hypot(w.x - LIFT.x, w.z - LIFT.front) < 1.5) return 'lift';
     for (const s of staff) { const a = this.actors.get(s.id), S = seats[s.seat], here = a?.on && !a.ride && a.floor === w.f, p = here ? a.pos : S?.mon && (S.f || 0) === w.f ? S : null; if (!p) continue; const dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz), v = d + (1 - (-Math.sin(w.yaw) * dx - Math.cos(w.yaw) * dz) / (d || 1)) * .9 + (here ? 0 : .3); if (d < 2.6 && v < bs) { bs = v; best = s.id; } } return best;
   }
-  levels() { (this.upper || []).forEach((g, i) => g.visible = i + 1 <= this.floor); this.showDevices(); }
+  levels() { this.relight(); this.furnish(); (this.upper || []).forEach((g, i) => g.visible = i + 1 <= this.floor); this.showDevices(); }
   // Look at another floor; floors above it are hidden so that you can see inside.
   go(f) { const dy = (f - this.floor) * FH; this.floor = f; lightFloor(f); this.levels(); this.follow = null; this.fly = null; this.cam.position.y += dy; this.ctl.target.y += dy; }
 
   /* smart devices: a marker for each, an AC unit in the ceiling and its cool air, and the reading next to it */
   buildDevices() {
     const D = this.sim?.dev; if (!D) return; const list = D.list(); if (this.devList === list) return; this.devList = list;
-    D.live = { people: id => this.inRoom(id, true).filter(i => this.actors.get(i)?.who.kind !== 'robot').length, occupied: id => !!this.occ?.has(id), door: d => doors.some(q => this.doorOf(q) === d && q.k > .1), vacuum: id => { const a = this.actors.get(id); return a?.on && (a.busy > 0 || a.goal) ? 'clean' : 'dock'; } };
+    D.live = { people: id => this.staged ? 0 : this.inRoom(id, true).filter(i => this.actors.get(i)?.who.kind !== 'robot').length, occupied: id => !this.staged && !!this.occ?.has(id), door: d => doors.some(q => this.doorOf(q) === d && q.k > .1), face: id => { const q = this.faces?.[id]; return q && !this.staged ? { ...q, now: this.skyT !== undefined && q.t > 0 } : null; }, vacuum: id => { const a = this.actors.get(id); return a?.on && (a.busy > 0 || a.goal) ? 'clean' : 'dock'; } };
     for (const l of Object.values(this.dev)) for (const g of l) { g.removeFromParent(); g.traverse(m => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); } for (const q of this.devTags) q.e.remove(); this.dev = {}; this.devTags = [];
     const white = this.devWhite ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .35 }), grille = this.devGrille ||= new THREE.MeshStandardMaterial({ color: 0x8f989f, roughness: .5 }), m4 = new THREE.Matrix4(), mats = this.devMats ||= {};
     for (const [k, v] of Object.entries(SYSTEMS)) {
@@ -138,8 +142,8 @@ export class View {
     for (const [k, s] of Object.entries(seats)) if (s.plate) { const c = plateMesh(); c.position.set(s.plate[0], .742, s.plate[1]); c.visible = false; this.scene.add(c); this.plates[k] = c; }
     this.orders = []; this.dirt = []; this.dirtMat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: .55, transparent: true, opacity: .82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   }
-  join(s) { const a = new Actor(s, s.look ? this.looks[s.look] : null, s.look ? this.clips[sex(s.look)] : null); this.actors.set(s.id, a); this.scene.add(a.group); this.tag(a); this.wear(a); a.act = 'off'; a.lookId = s.look; a.photo = s.photo; return a; }
-  leave(id) { const a = this.actors.get(id); if (!a) return; if (this.greet?.a === a) this.bye(); this.scene.remove(a.group); a.tag.e.remove(); if (a.av) { a.faceKey = '-'; dress(a.av, this.looks[a.lookId], null); } this.actors.delete(id); this.orders = this.orders.filter(q => (q.who || q) !== id); if (this.follow === a) this.follow = null; if (this.sel === a) this.sel = null; }
+  join(s) { const a = new Actor(s, s.look ? this.looks[s.look] : null, s.look ? this.clips[sex(s.look)] : null); this.actors.set(s.id, a); this.scene.add(a.group); this.tag(a); this.wear(a); a.act = 'off'; a.lookId = shape(s); a.look0 = s.look; a.photo = s.photo; return a; }
+  leave(id) { const a = this.actors.get(id); if (!a) return; if (this.lead?.a === a) { this.lead = null; this.onLead?.(); } if (this.greet?.a === a) this.bye(); this.scene.remove(a.group); a.tag.e.remove(); if (a.av) { a.faceKey = '-'; dress(a.av, this.looks[a.look0], null); } this.actors.delete(id); this.orders = this.orders.filter(q => (q.who || q) !== id); if (this.follow === a) this.follow = null; if (this.sel === a) this.sel = null; }
   // Put the person's own photo on the face of the 3D figure, or take it off again.
   async wear(a) {
     const s = a.who, src = a.av && s.face3d !== false && this.photo?.(s), key = src ? `${src.length}${src.slice(-48)}${JSON.stringify(s.fit || 0)}` : ''; if ((a.faceKey || '') === key) return; a.faceKey = key; const look = this.looks[s.look]; if (!key) return dress(a.av, look, null);
@@ -147,8 +151,8 @@ export class View {
   }
   // The setup changed: rebuild rooms if needed, then add, remove or reseat people.
   sync(org) {
-    this.layout(org); this.boss = org.boss; { const b = this.boss, a = this.actors.get('ceo'); if (a && a.lookId !== b.look) { this.bye(); const act = a.act; this.leave('ceo'); const n = this.join(b); n.act = act; if (act !== 'off') n.place(this.target(b, act)); } else if (a) { if (a.tag.e.textContent !== b.name || a.photo !== b.photo) { a.photo = b.photo; this.tag(a); } this.wear(a); } } const ids = new Set(org.staff.map(s => s.id)); for (const [id, a] of [...this.actors]) if (id !== 'ceo' && !a.who.guest && !ids.has(id)) this.leave(id);
-    this.screens(org.staff); for (const s of org.staff) { let a = this.actors.get(s.id); if (a && a.lookId !== s.look) { const on = a.on, act = a.act; this.leave(s.id); a = this.join(s); a.act = act; if (on && act !== 'off') a.place(this.target(s, act)); continue; } if (!a) { this.join(s); continue; } const tag = a.who !== s || a.tag.e.textContent !== s.name || a.photo !== s.photo; a.who = s; a.photo = s.photo; if (tag) this.tag(a); this.wear(a);
+    this.layout(org); this.boss = org.boss; { const b = this.boss, a = this.actors.get('ceo'); if (a && a.lookId !== shape(b)) { this.bye(); const act = a.act; this.leave('ceo'); const n = this.join(b); n.act = act; if (act !== 'off') n.place(this.target(b, act)); } else if (a) { if (a.tag.e.textContent !== b.name || a.photo !== b.photo) { a.photo = b.photo; this.tag(a); } this.wear(a); } } const ids = new Set(org.staff.map(s => s.id)); for (const [id, a] of [...this.actors]) if (id !== 'ceo' && !a.who.guest && !ids.has(id)) this.leave(id);
+    this.screens(org.staff); for (const s of org.staff) { let a = this.actors.get(s.id); if (a && a.lookId !== shape(s)) { const on = a.on, act = a.act; this.leave(s.id); a = this.join(s); a.act = act; if (on && act !== 'off') a.place(this.target(s, act)); continue; } if (!a) { this.join(s); continue; } const tag = a.who !== s || a.tag.e.textContent !== s.name || a.photo !== s.photo; a.who = s; a.photo = s.photo; if (tag) this.tag(a); this.wear(a);
       if (!a.on || a.act === 'off' || a.coming || (s.svc && a.job)) continue; const to = this.target(s, a.act); if (a.seat !== to || (a.seat && !seats[a.seat])) { if (a.floor || !seats[a.seat] || a.ride) a.place(to); else if (!a.walk || a.walk.seat !== to) a.go(to); } }
   }
   // Small face pictures for the panels, taken from the real avatars.
@@ -167,17 +171,32 @@ export class View {
     if (act === 'meet' && s.svc !== 'note') { const m = this.sim.meets.find(q => this.min >= q[0] - 1 && this.min < q[1] + 1 && q[2].includes(s.id))?.[3], n = m && this.sim.hr.seat(m, s.id); return seats[n] ? n : s.seat; }
     if (s.svc === 'note') { const m = act === 'meet' && this.sim.meets.find(q => this.min >= q[0] - 1 && this.min < q[1] + 1)?.[3], n = m && m.room !== 'meet' ? m.room + '-note' : 'note'; return seats[n] ? n : 'note'; }
     if (act === 'pray') { const n = 'mat' + this.sim.plans[s.id]?.mat; return seats[n] ? n : s.seat; }
-    if (act === 'break') { const l = this.lunch ||= {}; if (l[s.id] == null) { const used = new Set(Object.values(l)); let k = 0; while (used.has(k)) k++; l[s.id] = k; } const k = l[s.id], extra = ['sofa0', 'sofa1', 'sofa2', 'sofa3', 'lib0', 'lib1'].filter(q => seats[q]); return k < 16 ? 'cafe' + k : extra[k - 16] || s.seat; }
+    if (act === 'break') { const l = this.lunch ||= {}; if (l[s.id] == null) { const used = new Set(Object.values(l)); let k = 0; while (used.has(k)) k++; l[s.id] = k; } const k = l[s.id], out = this.wx?.rain > .2 ? [] : [0, 1, 2, 3, 4, 5].map(i => 'ver' + i), l2 = []; for (let i = 0, c = 0; c < 16; i++) l2.push(i % 3 === 1 && out.length ? out.shift() : 'cafe' + c++); l2.push('sofa0', 'sofa1', 'sofa2', 'sofa3', 'lib0', 'lib1'); return l2.filter(q => seats[q])[k] || s.seat; }
     if (s.svc === 'host' && act === 'work') return this.sim.staff.find(p => p.svc === 'desk' && !['work', 'meet'].includes(this.sim.act[p.id]) && this.min >= this.org.open - 5 && this.min < this.org.close + 20 && seats[p.seat])?.seat || s.seat;
     if (act === 'idle') return s.dock; return s.seat;
   }
   bossAct(min) { const o = this.org; return this.sim?.closed || min < o.open + 2 || min >= Math.max(o.close + 28, ...this.sim.meets.filter(m => m[2].includes('ceo')).map(m => m[1])) ? 'off' : this.sim.meets.some(m => min >= m[0] && min < m[1] && m[2].includes('ceo')) ? 'meet' : 'work'; }
+  // After hours the tour shows a sample morning: everybody at the desk, one team in the meeting room. Only the picture; nothing of it is counted or saved.
+  stage(on) {
+    this.staged = on; this.coverT = 0; for (const a of this.actors.values()) a.out2 = false; if (!on) { this.sample = false; this.settle(this.sim); return; } this.endTalks(); for (const [id, a] of [...this.actors]) if (a.who.guest) this.leave(id); const S = this.sim, free = Object.keys(seats).filter(k => seats[k].room === 'meet' && k !== 'note').sort((a, b) => (b === 'present') - (a === 'present'));
+    for (const s of [...S.staff, this.boss]) { const a = this.actors.get(s.id); if (!a) continue; const meet = s.svc === 'note' || s.kind === 'human' && !s.svc && s.id !== 'ceo' && ROOMS.find(o => o.id === 'dev')?.dept === s.dept && S.staff.filter(q => q.dept === s.dept).indexOf(s) % 3 !== 2 && free.length > 2; Object.assign(a, { act: meet ? 'meet' : 'work', job: null, look: null, eating: false, visit: null, wait: 0, coming: null, after: null, goal: null }); a.carry(0); const k = s.svc === 'note' ? 'note' : meet ? free.shift() : s.seat; const n = s.svc === 'clean' ? s.dock : k; if (seats[n]) a.place(n); }
+    // a few are at the coffee shop, on the verandah and in the lounge
+    const spots = ['ver0', 'cafe1', 'ver1', 'cafe4', 'sofa1', 'rail0'], sit = [...this.actors.values()].filter(a => a.on && a.who.kind !== 'robot' && !a.who.svc && a.act === 'work' && a.who.id !== 'ceo' && !a.floor); sit.filter((_, i) => i % 3 === 1).slice(0, spots.length).forEach((a, i) => { a.place(spots[i]); a.out2 = true; this.later(a, 20 + i * 9, () => a.go(a.who.seat, () => { a.out2 = false; })); });
+  }
+  // While the sample day is on show, somebody gets up now and then: to the coffee shop, to the verandah, to a colleague, and back.
+  stageLife(dt) {
+    for (const a of this.actors.values()) if (a.wait > 0) { a.wait -= dt; if (a.wait <= 0) { const f = a.then; a.then = null; f?.(); } }
+    if (this.tour || (this.roam = (this.roam ?? 1) - dt) > 0) return; this.roam = 3 + Math.random() * 3; const l = [...this.actors.values()].filter(a => a.on && !a.lead && !a.walk && !a.hold && !a.out2 && !a.cart && a.act === 'work' && !a.who.svc && a.who.kind !== 'robot' && a.who.id !== 'ceo' && a.seat === a.who.seat && this.lead?.a !== a); if (l.length < 4 || [...this.actors.values()].filter(a => a.out2).length > 6) return;
+    const a = l[Math.floor(Math.random() * l.length)], used = new Set([...this.actors.values()].flatMap(q => [q.seat, q.walk?.seat])), free = ['ver0', 'ver1', 'ver2', 'ver3', 'rail0', 'rail1', 'cafe1', 'cafe4', 'cafe6', 'cafe9', 'cafe13', 'sofa0', 'sofa1', 'sofa3'].filter(k => seats[k] && !used.has(k)), to = free[Math.floor(Math.random() * free.length)]; if (!to) return;
+    a.out2 = true; a.go(to, () => this.later(a, 14 + Math.random() * 26, () => { if (!this.staged) { a.out2 = false; return; } a.go(a.who.seat, () => { a.out2 = false; }); }));
+  }
   // Put everyone where they should be at once (page load, new day).
   settle(sim) {
-    this.drilling = null; this.world.lot.first = true; this.facT = 0;
+    this.leadEnd(true); this.drilling = null; this.kiosk = null; this.world.lot.first = true; this.facT = 0;
     for (const [id, a] of [...this.actors]) if (a.who.guest) this.leave(id);
     this.sim = sim; this.buildDevices(); this.min = sim.min; this.orders = []; this.lunch = {}; for (const d of this.dirt) this.scene.remove(d.m); this.dirt = []; this.nextDirt = sim.min + .7; this.nextVisit = 12; this.teaDone = sim.min > this.org.open + 460; this.endTalks(); this.greet = null; for (const a of this.actors.values()) { a.hold = false; a.shake = 0; } for (const c of Object.values(this.cups)) c.until = 0; this.queueTea(true);
     for (const s of [...sim.staff, this.boss]) { const a = this.actors.get(s.id), act = s.id === 'ceo' ? this.bossAct(sim.min) : sim.act[s.id] || 'off'; if (!a) continue; a.act = act; a.job = null; a.look = null; a.eating = false; a.visit = null; a.busy = 0; a.wait = 0; a.coming = a.after = null; a.goal = null; a.carry(0); if (act === 'off') { a.hide(); if (s.kind === 'robot') a.place(s.dock); } else { a.place(this.target(s, act)); a.eating = act === 'break'; const t0 = s.id === 'ceo' ? this.org.open + 2 : sim.day.att[s.id]?.in; if (s.kind === 'human' && !s.svc && sim.min - t0 > 14 && sim.min - t0 < 90) this.serve(s.seat); } }
+    if (this.staged) this.stage(true);
   }
   cup(seat) { const s = seats[seat]; if (!s?.cup) return null; if (!this.cups[seat]) { const c = cupMesh(); c.position.set(s.cup[0], (s.f || 0) * FH + .755, s.cup[1]); c.visible = false; this.scene.add(c); this.cups[seat] = c; } return this.cups[seat]; }
   seat(name) { return seats[name]; }
@@ -189,12 +208,13 @@ export class View {
   // Evacuation drill: everybody walks out to the assembly point and goes back to where they belong when it ends.
   evac(dt) {
     const F = this.sim.fac, d = F.drill, on = d && !d.end && this.drilling !== d; if (on) {
-      this.drilling = d; this.endTalks(); this.bye(); let n = 0; for (const a of this.actors.values()) { if (!a.on || a.coming || a.who.kind === 'robot' || a.act === 'off') continue; const k = n++, p = { x: 26.6 + k % 10 * .82, z: 29.1 + Math.floor(k / 10) * .85, exact: 1, f: 0 }; a.hold = false; a.job = null; a.wait = 0; a.then = null; a.eating = false; a.coming = false; a.carry(0); a.visit = 5; const id = a.who.id; a.go(p, () => { if (a.visit !== 5) return; a.pose = 'stand'; a.face(p.x, 20); F.arrived(id); }); } d.list = d.list.filter(i => this.actors.get(i)?.visit === 5); }
+      this.drilling = d; this.endTalks(); this.bye(); let n = 0; for (const a of this.actors.values()) { if (!a.on || a.coming || a.lead || a.who.kind === 'robot' || a.act === 'off') continue; const k = n++, p = { x: 26.6 + k % 10 * .82, z: 29.1 + Math.floor(k / 10) * .85, exact: 1, f: 0 }; a.hold = false; a.job = null; a.wait = 0; a.then = null; a.eating = false; a.coming = false; a.carry(0); a.visit = 5; const id = a.who.id; a.go(p, () => { if (a.visit !== 5) return; a.pose = 'stand'; a.face(p.x, 20); F.arrived(id); }); } d.list = d.list.filter(i => this.actors.get(i)?.visit === 5); }
     if (!this.drilling) return false; if (!this.drilling.end) { this.drilling.t += dt; const D = this.drilling, l = D.list.filter(i => D.in[i] != null || this.actors.get(i)?.visit === 5); if (l.length < D.list.length) D.list = l; return true; }
     this.drilling = null; for (const a of this.actors.values()) if (a.visit === 5) { a.visit = null; a.look = null; if (a.who.guest) { a.visit = 3; a.step = null; } else a.go(this.target(a.who, a.act), a.act === 'break' ? () => { a.eating = true; } : null); } this.queueTea(true); return true;
   }
   move(s, act, was) {
-    if (act !== 'off' && this.actors.get(s.id)?.visit === 5) { this.actors.get(s.id).act = act; return; }
+    if (this.staged) return;
+    if (this.actors.get(s.id)?.lead || this.actors.get(s.id)?.visit === 7) { this.actors.get(s.id).act = act; return; } if (act !== 'off' && this.actors.get(s.id)?.visit === 5) { this.actors.get(s.id).act = act; return; }
     const a = this.actors.get(s.id); if (!a) return; if (a.coming) return; if (this.greet?.a === a) this.bye(); a.act = act; a.eating = false; a.visit = null; a.look = null;
     if (s.svc && a.job && act !== 'off') { a.after = () => a.go(this.target(s, a.act)); return; } a.job = null; a.wait = 0; a.carry(0);
     if (act === 'off') { if (s.kind === 'robot') a.go(s.dock); else if (s.id === 'ceo') this.exit(a); else this.punch(a, 'out', () => this.exit(a)); return; }
@@ -213,8 +233,8 @@ export class View {
   }
   /* service: tea and breakfast on a tray, four at a time */
   servers(dt) {
-    for (const id of ['s1', 'r4']) {
-      const a = this.actors.get(id); if (!a || a.wait > 0) continue;
+    for (const { id } of this.sim.staff.filter(s => s.svc === 'serve')) {
+      const a = this.actors.get(id); if (!a || a.lead || a.wait > 0) continue;
       if (a.act !== 'work' || a.job || a.walk || !this.orders.length) continue;
       a.job = this.orders.splice(0, 4); for (const q of a.job) if (q.oid) this.sim.tea.mark(q.oid, q.who, 'way'); const home = a.who.seat, next = () => {
         const who = a.job?.shift(); if (!who) { a.job = null; a.carry(0); a.look = null; if (a.after) { const f = a.after; a.after = null; f(); } else a.go(home); return; }
@@ -238,12 +258,17 @@ export class View {
     for (const s of this.sim.staff) if (s.svc === 'clean') { const a = this.actors.get(s.id); if (a) this.sweep(a, s, dt); }
   }
   sweep(a, s, dt) {
+    if (a.lead) return;
     if (a.busy > 0) { a.busy -= dt; a.group.rotation.y += dt * 2.6; const d = a.goal; if (d) d.m.scale.setScalar(Math.max(.01, Math.min(1, a.busy / 3))); if (a.busy <= 0) { this.scene.remove(d.m); d.m.geometry.dispose(); this.dirt = this.dirt.filter(q => q !== d); a.goal = null; a.job = null; this.sim.count('cleaned'); } return; }
     if (a.goal && !this.dirt.includes(a.goal)) { a.goal = null; a.job = null; } if (a.act !== 'work' || a.job) return; const home = s.dock || s.seat, taken = new Set([...this.actors.values()].map(q => q.goal)), d = this.sim.dev.get('vac:' + s.id, 'auto') === 'dock' ? null : this.dirt.filter(q => !taken.has(q)).sort((p, q) => (q.f === a.floor) - (p.f === a.floor) || Math.hypot(p.m.position.x - a.pos.x, p.m.position.z - a.pos.z) - Math.hypot(q.m.position.x - a.pos.x, q.m.position.z - a.pos.z))[0];
     if (d) { a.job = d; a.goal = d; a.go({ x: d.m.position.x, z: d.m.position.z, exact: 1, f: d.f }, () => { a.busy = 3.4; }); } else if (!a.walk && a.seat !== home) a.go(home);
   }
+  // During the sample day: the vacuum drives to the room and the tea is brought. Only the picture, nothing is counted.
+  sampleClean(id) { const l = this.sim.staff.filter(s => s.svc === 'clean').map(s => this.actors.get(s.id)).filter(a => a?.on && !a.job); l.forEach(a => { const p = this.standIn(id), q = this.standIn(id); if (!p) return; a.job = {}; const spin = fn => { a.busy = 1; this.later(a, 3.4, () => { a.busy = 0; fn(); }); }; a.go(p, () => spin(() => a.go(q, () => spin(() => { a.job = null; a.go(a.who.dock || a.who.seat); })))); }); return l.length > 0; }
+  sampleTea(ids) { const a = this.sim.staff.filter(s => s.svc === 'serve').map(s => this.actors.get(s.id)).find(a => a?.on && !a.job); if (!a) return null; const l = ids.slice(0, 4); a.job = l; const next = () => { const t = this.actors.get(l.shift()), n = t?.on && this.spot(t), s = seats[n]; if (!s) { if (l.length) return next(); a.job = null; a.carry(0); return a.go(a.who.seat); } a.go({ x: s.ax, z: s.az, f: s.f }, () => { a.face(...(s.cup || [s.x, s.z])); this.later(a, 1.3, () => { a.carry(Math.max(0, a.load - 1)); this.serve(n); if (!t.walk) t.hail = 1; this.later(a, .7, next); }); }); }; a.go(a.who.seat, () => this.later(a, 2, () => { a.carry(l.length); next(); })); return a.who.id; }
   // The owner sends the vacuums to a room: a few spots all over it. False when no vacuum can come now.
   vacuumRoom(id) {
+    if (this.staged) return this.sampleClean(id);
     const o = ROOMS.find(r => r.id === id), f = o.f || 0; if (!this.sim.staff.some(s => s.svc === 'clean' && this.actors.get(s.id)?.act === 'work' && this.sim.dev.get('vac:' + s.id, 'auto') !== 'dock')) return false;
     let n = 0; for (let k = 0; k < 90 && n < 4; k++) { const x = o.r[0] + .8 + Math.random() * (o.r[2] - o.r[0] - 1.6), z = o.r[1] + .8 + Math.random() * (o.r[3] - o.r[1] - 1.6); if (isFree(x, z, f) && !this.dirt.some(d => d.ask === id && Math.hypot(d.m.position.x - x, d.m.position.z - z) < 1.2)) { this.spill(x, z, f); this.dirt[this.dirt.length - 1].ask = id; n++; } } return n > 0;
   }
@@ -258,13 +283,13 @@ export class View {
   }
   // People who are called walk to a room, wait there a little and go back to work. Gives those who can come.
   summon(ids, room) {
-    const o = ROOMS.find(r => r.id === room), f = o.f || 0, [x0, z0, x1, z1] = o.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, at = [], ok = []; for (const id of ids) { const a = this.actors.get(id); if (!a?.on || !['work', 'idle'].includes(a.act) || a.who.svc === 'clean' || a.job) continue; let p = null; for (let k = 0; k < 160 && !p; k++) { const r = .8 + k * .025, w = Math.random() * 6.283, x = cx + Math.sin(w) * r, z = cz + Math.cos(w) * r; if (x > x0 + .5 && x < x1 - .5 && z > z0 + .5 && z < z1 - .5 && isFree(x, z, f) && !at.some(q => Math.hypot(q[0] - x, q[1] - z) < .75)) p = [x, z]; } if (!p) continue; at.push(p); ok.push(id); this.bye(); a.hold = false; a.visit = 2; a.slack = false; const v = a.visit; a.go({ x: p[0], z: p[1], exact: 1, f }, () => { if (a.visit !== v) return; a.pose = 'stand'; const c = this.actors.get('ceo'); room === 'ceo' && c?.on ? a.face(c.pos.x, c.pos.z) : a.face(cx, cz); this.later(a, 75, () => { if (a.visit === v) this.home2(a); }); }); } return ok;
+    const o = ROOMS.find(r => r.id === room), f = o.f || 0, [x0, z0, x1, z1] = o.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, at = [], ok = []; for (const id of ids) { const a = this.actors.get(id); if (!a?.on || !this.ready(id)) continue; let p = null; for (let k = 0; k < 160 && !p; k++) { const r = .8 + k * .025, w = Math.random() * 6.283, x = cx + Math.sin(w) * r, z = cz + Math.cos(w) * r; if (x > x0 + .5 && x < x1 - .5 && z > z0 + .5 && z < z1 - .5 && isFree(x, z, f) && !at.some(q => Math.hypot(q[0] - x, q[1] - z) < .75)) p = [x, z]; } if (!p) continue; at.push(p); ok.push(id); this.bye(); a.hold = false; a.eating = false; if (a.act === 'meet') a.backTo ||= a.seat; a.visit = 2; a.slack = false; const v = a.visit; a.go({ x: p[0], z: p[1], exact: 1, f }, () => { if (a.visit !== v) return; a.pose = 'stand'; const c = this.actors.get('ceo'); room === 'ceo' && c?.on ? a.face(c.pos.x, c.pos.z) : a.face(cx, cz); this.later(a, 75, () => { if (a.visit === v) this.home2(a); }); }); } return ok;
   }
   // A walk through the corridor and to the window, until its time is over.
   wander(a, until) {
     a.visit = 1; const step = () => { if (!a.visit) return; if (this.sim.min >= until - .4 || a.act !== 'work') return this.home2(a); const f = a.floor; let p = null; for (let k = 0; k < 60 && !p; k++) { const x = f ? 2 + Math.random() * 32 : 10.5 + Math.random() * 17, z = f ? 3 + Math.random() * 17 : 3 + Math.random() * 9.5; if (isFree(x, z, f) && Math.hypot(a.pos.x - x, a.pos.z - z) > 3) p = { x, z, exact: 1, f }; } if (!p) return this.home2(a); a.go(p, () => { if (a.visit) this.later(a, 3 + Math.random() * 6, step); }); }; step();
   }
-  home2(a) { if (!a.visit) return; a.visit = null; a.look = null; a.go(a.who.seat); }
+  home2(a) { if (!a.visit) return; const b = a.backTo; a.visit = null; a.look = null; a.backTo = null; const n = this.staged && b ? b : a.act === 'meet' || a.act === 'break' ? this.target(a.who, a.act) : a.who.seat; a.go(n, () => { if (a.act === 'break') a.eating = true; }); }
   // A few people meet in a free spot and stand in a circle.
   gather(l, until) {
     const f = l[0].floor, n = l.length, R = n > 2 ? .68 : .55, a0 = Math.random() * 6; let c = null; for (let k = 0; k < 80 && !c; k++) { const x = f ? 2 + Math.random() * 32 : 10.5 + Math.random() * 17, z = f ? 3 + Math.random() * 17 : 3 + Math.random() * 9.5; if (isFree(x, z, f) && l.every((_, i) => isFree(x + Math.sin(a0 + i / n * 6.283) * R, z + Math.cos(a0 + i / n * 6.283) * R, f)) && !doors.some(q => q.f === f && Math.hypot(q.x - x, q.z - z) < 1.8) && Math.hypot(LIFT.x - x, LIFT.front - z) > 1.8 && !this.talks.some(g => Math.hypot(g.l[0].pos.x - x, g.l[0].pos.z - z) < 2)) c = [x, z]; }
@@ -286,10 +311,12 @@ export class View {
     const taken = n => [...this.actors.values()].some(o => o !== a && o.on && (o.seat === n || o.walk?.seat === n)), pick = l => l.find(n => seats[n] && !taken(n)), to = (n, then) => { if (a.fresh) { if (typeof n === 'string') a.place(n); else { a.on = true; a.setFloor(0); a.pos.x = n.x; a.pos.z = n.z; a.seat = null; a.walk = null; a.pose = 'stand'; } then?.(); } else a.go(n, then); };
     const say = (o, lines) => { for (const g of this.talks) if (g.l.includes(o)) g.t = g.i = 1e9; if (o && a.on && a.step === st) this.chat([a, o], lines, st === 'meet' ? this.min + 200 : 0, true); }, V = this.sim.visitors, host = V.hostOf(v), H = V.hostName(host), h = this.actors.get(host);
     if (st === 'desk' || st === 'bye') {
-      if (h?.visit === 4) { h.visit = 1; this.home2(h); } const d = ['recepA', 'recepB'].map(n => [...this.actors.values()].find(o => o.seat === n && !o.walk && o.act === 'work')).filter(Boolean), busy = o => this.talks.some(g => g.l.includes(o)), r = d.find(o => !busy(o)) || d[0], x = r ? r.pos.x : DOOR; let z = 17.1; while ([...this.actors.values()].some(o => o !== a && o.who.guest && o.on && Math.hypot(o.pos.x - x, o.pos.z - z) < .7) && z < 19.5) z += .8;
-      return to({ x, z, exact: 1 }, () => { a.face(x, 15); if (r) say(r, st === 'desk' ? ARRIVE(v, H) : BYE(v)); });
+      if (h?.visit === 4) { h.visit = 1; this.home2(h); } const d = ['recepB', 'recepA'].map(n => [...this.actors.values()].find(o => o.seat === n && !o.walk && o.act === 'work')).filter(Boolean), busy = o => this.talks.some(g => g.l.includes(o)), r = d.find(o => !busy(o)) || d[0], x = r ? r.pos.x : DOOR; let z = 17.1; while ([...this.actors.values()].some(o => o !== a && o.who.guest && o.on && Math.hypot(o.pos.x - x, o.pos.z - z) < .7) && z < 19.5) z += .8;
+      const desk = () => { if (a.step === st) to({ x, z, exact: 1 }, () => { a.face(x, 15); if (r) say(r, st === 'desk' ? ARRIVE(v, H) : BYE(v)); }); };
+      // everybody checks in at the kiosk first: code, photo or not, then the desk
+      if (st === 'desk' && !a.fresh && !this.kiosk) return to({ ...KIOSK, exact: 1 }, () => { if (a.step !== st) return; a.face(25.4, 20.2); a.tap = 2; this.kiosk = { v, t: 0 }; this.later(a, 9, desk); }); return desk();
     }
-    if (st === 'lounge') { const n = pick(['sofa0', 'sofa1', 'sofa2', 'sofa3', ...Array.from({ length: 16 }, (_, i) => 'cafe' + i)]); return n && to(n); }
+    if (st === 'lounge') { if (!a.fresh) this.escort(a); const n = pick(['sofa0', 'sofa1', 'sofa2', 'sofa3', 'ver0', 'ver1', ...Array.from({ length: 16 }, (_, i) => 'cafe' + i)]); return n && to(n); }
     if (host === 'ceo') return to(pick(['visitA', 'sofa0', 'sofa1']) || { x: 15.4, z: 17.4, exact: 1 }, () => say(h, TALK[v.why] || TALK.meet));
     if (h && seats[h.who.seat]?.room === 'hr' && seats.hrV && !taken('hrV')) return to('hrV', () => say(h, TALK[v.why] || TALK.meet));
     if (!h?.on) return; const n = /^sofa/.test(a.seat || '') || a.fresh ? pick(['sofa1', 'sofa3', 'sofa2', 'sofa0'].filter(q => q !== a.seat)) : null; if (a.fresh && !a.seat) to(pick(['sofa0', 'sofa2']) || 'cafe0');
@@ -302,19 +329,39 @@ export class View {
       if (!gone && g.own && g.i >= g.lines.length && this.sim.min < g.until) { g.i = -1; g.t = 14; g.tag.e.style.display = 'none'; for (const b of g.l) if (!isSitting(b.pose)) b.pose = 'stand'; continue; }
       if (!gone && !g.own && g.i >= g.lines.length && g.until && this.sim.min < g.until - .3) { g.i = 0; g.lines = pickOf(g.l.length > 2 ? GROUP : TALKS); }
       if (gone || g.i >= g.lines.length) { this.talks.splice(this.talks.indexOf(g), 1); g.tag.e.remove(); for (const a of g.l) { if (!a.walk && a.look != null && !a.visit && a.seat) a.look = null; if (!a.walk && a.seat && !a.visit && !isSitting(a.pose) && !a.who.guest) a.pose = seats[a.seat].pose; if (a.visit === 1 && !a.walk) { a.pose = 'stand'; this.home2(a); } } continue; }
-      const [who, en, bn] = g.lines[g.i], a = g.l[who]; g.who = a; g.t = 2.6 + en.length * .045; g.tag.e.style.display = ''; g.tag.e.textContent = this.lang?.() === 'bn' ? bn : en; g.tag.tw = 0; g.tag.th = g.tag.e.offsetHeight; for (const b of g.l) if (!isSitting(b.pose)) b.pose = b === a ? 'talk' : 'stand'; if (isSitting(a.pose)) { const o = g.l.find(q => q !== a); a.look = Math.atan2(o.pos.x - a.pos.x, o.pos.z - a.pos.z); const ry = seats[a.seat].ry, d = Math.atan2(Math.sin(a.look - ry), Math.cos(a.look - ry)); a.look = ry + Math.max(-.5, Math.min(.5, d)); }
+      const [who, en, bn] = g.lines[g.i], a = g.l[who]; g.who = a; g.t = 2.6 + en.length * .045; a.say = g.t; a.heed = null; g.tag.e.style.display = ''; g.tag.e.textContent = this.lang?.() === 'bn' ? bn : en; g.tag.tw = 0; g.tag.th = g.tag.e.offsetHeight; for (const b of g.l) if (!isSitting(b.pose)) b.pose = b === a ? 'talk' : 'stand'; if (isSitting(a.pose)) { const o = g.l.find(q => q !== a); a.look = Math.atan2(o.pos.x - a.pos.x, o.pos.z - a.pos.z); const ry = seats[a.seat].ry, d = Math.atan2(Math.sin(a.look - ry), Math.cos(a.look - ry)); a.look = ry + Math.max(-.5, Math.min(.5, d)); }
     }
   }
 
+  // Who is speaking right now in every meeting; the others look at that person. The speaker explains with the hands.
+  speech(dt) {
+    if ((this.sayT = (this.sayT || 0) - dt) > 0) return; this.sayT = .5; const by = new Map(), eye = a => (a.eyes ||= new THREE.Vector3()).set(a.pos.x, a.pos.y + (isSitting(a.pose) ? 1.2 : 1.62), a.pos.z);
+    for (const a of this.actors.values()) { a.heed = null; if (a.on && a.act === 'meet' && a.seat && !a.walk && !a.cart) { const r = seats[a.seat]?.room; if (r) by.has(r) ? by.get(r).push(a) : by.set(r, [a]); } }
+    for (const g of this.talks) if (g.who?.on) for (const a of g.l) if (a !== g.who && !a.walk) a.heed = eye(g.who);
+    const T = this.turns ||= {}; for (const r in T) if (!by.has(r)) { T[r].a.point = null; delete T[r]; }
+    for (const [r, all] of by) {
+      const l = all.filter(a => a.who.svc !== 'note'); if (l.length < 2) continue; let q = T[r];
+      if (!q || !l.includes(q.a) || (q.t -= .5) <= 0) { if (q) q.a.point = null; let a = null; const m = r === 'meet' && this.sim.meets.find(x => x[3].room === 'meet' && this.min >= x[0] && this.min < x[1])?.[3], w = m && this.sim.notes.live(m.id).at(-1)?.w; if (w && w !== q?.w) a = l.find(x => x.who.id === w); if (!a) { const o = l.filter(x => x !== q?.a), p = o.find(x => x.seat === 'present'); a = p && Math.random() < .45 ? p : o[Math.floor(Math.random() * o.length)]; } q = T[r] = { a, w, t: 5 + Math.random() * 6, all: 0 }; a.say = q.t + .4; if (a.seat === 'present') a.point = SCREEN; }
+      if (q.a.point && (q.all += .5) % 6 > 2.5) q.a.point = null; else if (q.a.seat === 'present' && q.all % 6 <= 2.5) { q.a.point = SCREEN; } if (!q.a.point && q.a.seat === 'present') q.all += .5;
+      for (const a of all) if (a !== q.a) a.heed = eye(q.a); else { const o = l.find(x => x !== a && Math.abs(x.pos.x - a.pos.x) + Math.abs(x.pos.z - a.pos.z) > 1.6); a.heed = o ? eye(o) : null; }
+    }
+  }
   /* the person you click raises a hand and says hi */
   // They stay where they are and turn to you; the label above the head is drawn by main.js.
   hi(id) {
-    const a = this.actors.get(id), wk = this.walk.on; if (!a?.on || a.ride || (wk && a.floor !== this.walk.f)) return false; this.bye(); this.watching = null; const g = this.greet = { a, t: 0, st: 'hi', look: a.look };
+    const a = this.actors.get(id), wk = this.walk.on; if (!a?.on || a.lead || a.ride || (wk && a.floor !== this.walk.f)) return false; this.bye(); this.watching = null; const g = this.greet = { a, t: 0, st: 'hi', look: a.look };
     if (a.act === 'pray') { g.st = 'stay'; this.chase(id); return true; } if (!(a.cart && a.busy > 0)) a.hold = true; if (!a.cart) a.hail = 3.4;
     const C = this.cam.position, sit = isSitting(a.pose) && !a.walk, S = sit && seats[a.seat], ry = S ? S.ry : a.group.rotation.y, low = a.who.body === 'clean', y = a.pos.y + (low ? .35 : sit ? 1.15 : 1.45);
     if (wk) { this.walk.look(a.pos.x, y, a.pos.z); if (!sit && !a.cart) a.face(this.walk.x, this.walk.z); return true; }
     this.face(a); const to = Math.atan2(C.x - a.pos.x, C.z - a.pos.z); let f = ry; if (!sit && !a.cart) { f = to; a.look = to; } else { const d = Math.atan2(Math.sin(to - ry), Math.cos(to - ry)); f = ry + Math.max(-.6, Math.min(.6, d)); }
-    this.follow = null; this.to([a.pos.x + Math.sin(f) * 4.1, y + 1.5, a.pos.z + Math.cos(f) * 4.1], [a.pos.x, y + .25, a.pos.z]); return true;
+    this.calm(true); this.follow = null; this.to([a.pos.x + Math.sin(f) * 4.1, y + 1.5, a.pos.z + Math.cos(f) * 4.1], [a.pos.x, y + .25, a.pos.z]); return true;
+  }
+  // A face reader turns green when somebody it knows walks up to it.
+  readFaces(dt) {
+    const F = this.faces ||= {}; for (const q of readers) {
+      if (q.f !== this.floor) continue; const on = this.sim?.dev.get('face:' + q.id, 'on') === 'on'; let who = null; if (on) for (const a of this.actors.values()) if (a.on && (a.walk || a.lead) && !a.ride && !a.who.guest && a.who.kind !== 'robot' && a.floor === q.f && Math.hypot(a.pos.x - q.x, a.pos.z - q.z) < 1.25) { who = a; break; }
+      const k = 'face:' + q.id; if (who) { q.t = 1.4; if (!this.staged) F[k] = { id: who.who.id, name: who.who.name, at: Math.floor(this.sim.min), t: 1 }; } else if (q.t > 0 && (q.t -= dt) <= 0 && F[k]) F[k].t = 0; const ok = q.t > 0, state = !on ? 0 : ok ? 2 : 1; if (q.state !== state) { q.state = state; q.face.visible = on; q.face.material = faceOf(ok); q.led.material = ok ? M.ledG : M.lampW; q.led.visible = on; }
+    }
   }
   greeting(dt) { const g = this.greet; if (!g) return; g.t += dt; if (!g.a.on) return this.bye(); if (g.st === 'hi' && g.t > 3.4) g.st = 'stay'; if (g.st === 'stay' && g.t > 9) this.rest(g); }
   // The person goes on with what they were doing; the label stays until it is closed.
@@ -323,7 +370,7 @@ export class View {
   slide(dt) {
     const F = v => Math.min(1, dt * v), guards = this.sim ? this.sim.staff.filter(p => p.svc === 'guard').map(p => this.actors.get(p.id)).filter(a => a?.on && a.seat && !a.walk && !a.hold && /^gate/.test(a.seat)) : [];
     for (const q of doors) {
-      if (q.f > this.floor) continue; const R = q.gate ? 2.9 : 1.6, X = q.gate ? DOOR : q.x; let near = this.sim?.dev.door(this.doorOf(q)?.id.slice(5)) === 'open' || this.walk.on && this.walk.f === q.f && Math.hypot(this.walk.x - X, this.walk.z - q.z) < R + .1; if (!near) for (const a of this.actors.values()) if (a.on && a.walk && !a.ride && a.floor === q.f && Math.abs(a.pos.x - X) < (q.gate ? 1.5 : 1.6) && Math.abs(a.pos.z - q.z) < R) { near = true; break; }
+      if (q.f > this.floor) continue; const R = q.gate ? 2.9 : 1.6, X = q.gate ? DOOR : q.x; let near = this.sim?.dev.door(this.doorOf(q)?.id.slice(5)) === 'open' || this.walk.on && this.walk.f === q.f && Math.hypot(this.walk.x - X, this.walk.z - q.z) < R + .1; if (!near) for (const a of this.actors.values()) if (a.on && (a.walk || a.lead) && !a.ride && a.floor === q.f && Math.abs(a.pos.x - X) < (q.gate ? 1.5 : 1.6) && Math.abs(a.pos.z - q.z) < R) { near = true; break; }
       const k = q.k + ((near ? 1 : 0) - q.k) * F(q.gate ? 3.2 : 5);
       if (q.gate) {
         // the gate keeper on this side holds the leaf; alone, one of them does both
@@ -332,52 +379,63 @@ export class View {
       }
       if (Math.abs(k - q.k) < 1e-4) continue; q.k = k; const s = q.dir * q.w * .94 * k; q.along === 'x' ? q.g.position.x = q.x + s : q.g.position.z = q.z + s;
     }
+    this.readFaces(dt); this.deskLife(dt);
     for (const a of this.actors.values()) if (a.who.svc === 'guard' && !guards.includes(a)) { a.door = null; a.near = false; }
   }
   life(dt) {
-    const s = this.sim; if (!s) return; this.min = s.min; const boss = this.actors.get('ceo'), b = this.bossAct(s.min); if (boss.act !== b) this.move(boss.who, b, boss.act);
+    const s = this.sim; if (!s) return; this.min = s.min; if (this.staged) return (this.speech(dt), this.noteScreen(dt), this.greeting(dt), this.stageLife(dt)); const boss = this.actors.get('ceo'), b = this.bossAct(s.min); if (boss.act !== b) this.move(boss.who, b, boss.act);
     const lead = .45; for (const p of s.staff) if (p.kind === 'human') { const a = this.actors.get(p.id), q = s.plans[p.id]; if (a && q && !q.absent && !q.punched && !a.on && s.min >= q.in - lead && s.min < q.out) this.arrive(p, a); }
     for (const a of this.actors.values()) if (a.wait > 0) { a.wait -= dt; if (a.wait <= 0) { const f = a.then; a.then = null; f?.(); } }
     for (let f = 0; f < lifts.length; f++) { const L = lifts[f]; if (!L) continue; let near = 0; for (const a of this.actors.values()) if (a.on && a.floor === f && !a.ride && Math.abs(a.pos.x - LIFT.x) < .7 && a.pos.z < 2.9 && a.walk) near = 1; L.k += (near - L.k) * Math.min(1, dt * 5); for (const d of L.l) d.position.x = LIFT.x + d.userData.s * (.27 + L.k * .46); }
     if (s.min > this.org.open + 450 && !this.teaDone) { this.teaDone = true; for (const p of s.staff) if (p.kind === 'human' && !p.svc && s.act[p.id] === 'work') this.orders.push(p.id); this.orders.push('ceo'); }
-    if ((this.facT -= dt) <= 0) { this.facT = 2; this.world.lot.set(s.fac.parking()); this.heat.show(this.heatOn ? s.fac.air() : [], this.heatOn, this.floor); }
+    if ((this.facT -= dt) <= 0) { this.facT = 2; this.world.lot.set(s.fac.parking()); this.paintFloors(); }
     if (this.evac(dt)) { this.greeting(dt); return; }
-    this.servers(dt); this.noteScreen(dt); this.cleaning(dt); this.visits(dt); this.talking(dt); this.greeting(dt); this.guests(dt);
-    for (const p of s.staff) if (p.svc === 'host') { const a = this.actors.get(p.id), to = this.target(p, 'work'); if (a?.act === 'work' && !a.hold && this.greet?.a !== a && (a.walk ? a.walk.seat : a.seat) !== to) a.go(to); }
+    this.servers(dt); this.noteScreen(dt); this.cleaning(dt); this.visits(dt); this.talking(dt); this.speech(dt); this.greeting(dt); this.guests(dt);
+    for (const p of s.staff) if (p.svc === 'host') { const a = this.actors.get(p.id), to = this.target(p, 'work'); if (a?.act === 'work' && !a.hold && !a.lead && this.greet?.a !== a && (a.walk ? a.walk.seat : a.seat) !== to) a.go(to); }
     for (const k in this.plates) this.plates[k].visible = false; for (const a of this.actors.values()) if (a.eating && this.plates[a.seat]) this.plates[a.seat].visible = true;
   }
 
   /* camera */
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.px); this.r.setSize(w, h, false); this.comp.setPixelRatio(this.px); this.comp.setSize(w, h); this.shift(); }
   shift(p) { if (p) this.goalPad = p; const q = this.pad; this.cam.aspect = this.w / this.h; this.cam.setViewOffset(this.w, this.h, (q.r - q.l) / 2, (q.b - q.t) / 2, this.w, this.h); this.cam.updateProjectionMatrix(); }
-  home(now) { if (this.walk.on) return; this.follow = null; this.watching = null; const w = Math.max(200, this.w - (this.goalPad?.r || 0) - (this.goalPad?.l || 0)), h = Math.max(200, this.h - (this.goalPad?.b || 0) - (this.goalPad?.t || 0)); const k = Math.min(w / 41, h / 24), d = this.h / k / (2 * Math.tan(this.cam.fov * Math.PI / 360)); const dir = new THREE.Vector3(-.12, .8, .95).normalize(), t = new THREE.Vector3(CX, this.floor * FH, CZ + 1.6); this.to(t.clone().addScaledVector(dir, Math.min(98, d)), t, now); }
+  home(now) { if (this.walk.on) return; this.calm(true); this.follow = null; this.watching = null; const w = Math.max(200, this.w - (this.goalPad?.r || 0) - (this.goalPad?.l || 0)), h = Math.max(200, this.h - (this.goalPad?.b || 0) - (this.goalPad?.t || 0)); const k = Math.min(w / 46, h / 29), d = this.h / k / (2 * Math.tan(this.cam.fov * Math.PI / 360)); const dir = new THREE.Vector3(-.13, .62, .95).normalize(), t = new THREE.Vector3(CX + (this.floor ? 0 : 1.4), this.floor * FH, CZ - 3.2) /* the street behind stays in the picture */; this.to(t.clone().addScaledVector(dir, Math.min(98, d)), t, now); }
   to(p, t, now) { p = Array.isArray(p) ? new THREE.Vector3(...p) : p; t = Array.isArray(t) ? new THREE.Vector3(...t) : t; if (now || this.still) { this.cam.position.copy(p); this.ctl.target.copy(t); this.fly = null; this.ctl.update(); } else this.fly = { p0: this.cam.position.clone(), t0: this.ctl.target.clone(), p, t, k: 0 }; }
-  room(id, eye) { if (this.walk.on) { this.stroll(false); this.onWalk?.(); } const o = ROOMS.find(r => r.id === id), [a, b, c, d] = o.r, y = (o.f || 0) * FH; this.follow = null; if ((o.f || 0) !== this.floor) { this.go(o.f || 0); this.onFloor?.(); } if (eye) { const q = this.devList.find(v => v.type === 'camera' && v.room === id), t = new THREE.Vector3((a + c) / 2, .7, (b + d) / 2), p = new THREE.Vector3(q.x, 2.9, q.z); this.to(p, t); } else this.to([o.cam[0], o.cam[1] + y, o.cam[2]], [(a + c) / 2, .6 + y, (b + d) / 2]); }
+  room(id, eye) { this.calm(true); if (this.walk.on) { this.stroll(false); this.onWalk?.(); } const o = ROOMS.find(r => r.id === id), [a, b, c, d] = o.r, y = (o.f || 0) * FH; this.follow = null; if ((o.f || 0) !== this.floor) { this.go(o.f || 0); this.onFloor?.(); } if (eye) { const q = this.devList.find(v => v.type === 'camera' && v.room === id), t = new THREE.Vector3((a + c) / 2, .7, (b + d) / 2), p = new THREE.Vector3(q.x, 2.9, q.z); this.to(p, t); } else this.to([o.cam[0], o.cam[1] + y, o.cam[2]], [(a + c) / 2, .6 + y, (b + d) / 2]); }
   face(a) { if (a.floor !== this.floor) { this.go(a.floor); this.onFloor?.(); } }
-  chase(id) { const a = this.actors.get(id); if (!a || !a.on) return; if (this.walk.on) { if (a.floor === this.walk.f) this.walk.look(a.pos.x, a.pos.y + (a.cart ? .7 : isSitting(a.pose) ? 1.15 : 1.45), a.pos.z); return; } this.face(a); this.follow = a; const t = a.pos.clone(); t.y += a.who.body === 'clean' ? .4 : 1.05; const f = a.group.rotation.y, away = new THREE.Vector3(Math.sin(f) * .45 + .5, 1, Math.cos(f) * .45 + .75).normalize(); this.to(t.clone().addScaledVector(away, a.av && !a.walk ? 4.6 : 7), t); }
+  chase(id) { const a = this.actors.get(id); if (!a || !a.on) return; this.calm(true); if (this.walk.on) { if (a.floor === this.walk.f) this.walk.look(a.pos.x, a.pos.y + (a.cart ? .7 : isSitting(a.pose) ? 1.15 : 1.45), a.pos.z); return; } this.face(a); this.follow = a; const t = a.pos.clone(); t.y += a.who.body === 'clean' ? .4 : 1.05; const f = a.group.rotation.y, away = new THREE.Vector3(Math.sin(f) * .45 + .5, 1, Math.cos(f) * .45 + .75).normalize(); this.to(t.clone().addScaledVector(away, a.av && !a.walk ? 4.6 : 7), t); }
   // Stand in front of somebody to talk.
-  meet(id) { const a = this.actors.get(id); if (!a || !a.on) return; if (this.walk.on) { a.hail = 2.4; return this.chase(id); } this.face(a); a.hail = 2.4; this.follow = a; const f = a.group.rotation.y + .42, sit = isSitting(a.pose) && !a.walk, y = a.pos.y + (a.who.body === 'clean' ? .35 : sit ? 1.12 : 1.4), far = a.cart ? 3 : 2.5; this.to([a.pos.x + Math.sin(f) * far, y + .42, a.pos.z + Math.cos(f) * far], [a.pos.x, y - .06, a.pos.z]); }
+  meet(id) { const a = this.actors.get(id); if (!a || !a.on) return; this.calm(true); if (this.walk.on) { a.hail = 2.4; return this.chase(id); } this.face(a); a.hail = 2.4; this.follow = a; const f = a.group.rotation.y + .42, sit = isSitting(a.pose) && !a.walk, y = a.pos.y + (a.who.body === 'clean' ? .35 : sit ? 1.12 : 1.4), far = a.cart ? 3 : 2.5; this.to([a.pos.x + Math.sin(f) * far, y + .42, a.pos.z + Math.cos(f) * far], [a.pos.x, y - .06, a.pos.z]); }
   // Look over the shoulder at the PC; the live screen is drawn by pc.js.
   desk(id, canvas) {
-    const a = this.actors.get(id), m = seats[a?.who.seat]?.mon; if (!m) return this.chase(id); const S = seats[a.who.seat], y = (S.f || 0) * FH; if (this.walk.on) return this.walk.look(m.x, y + m.y, m.z); if ((S.f || 0) !== this.floor) { this.go(S.f || 0); this.onFloor?.(); } this.follow = null;
+    const a = this.actors.get(id), m = seats[a?.who.seat]?.mon; if (!m) return this.chase(id); this.calm(true); const S = seats[a.who.seat], y = (S.f || 0) * FH; if (this.walk.on) return this.walk.look(m.x, y + m.y, m.z); if ((S.f || 0) !== this.floor) { this.go(S.f || 0); this.onFloor?.(); } this.follow = null;
     if (!this.live) { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.live = new THREE.Mesh(new THREE.PlaneGeometry(.585, .335), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); this.live.userData.noAO = true; this.scene.add(this.live); }
     this.onDesk(this.live, a.who.seat); this.live.visible = true; this.watching = id; const b = new THREE.Vector3(Math.sin(m.ry - .5), .42, Math.cos(m.ry - .5)); this.to([m.x + b.x * 1.75, y + m.y + .78, m.z + b.z * 1.75], [m.x, y + m.y - .03, m.z]);
   }
-  zoom(k) { const t = this.ctl.target; this.to(t.clone().add(this.cam.position.clone().sub(t).multiplyScalar(k).clampLength(4.2, 98)), t.clone()); }
+  zoom(k) { if (this.cine || this.inside || this.tour) return; if (this.lead) return this.leadZoom(k); if (this.walk.on) return this.lens(Math.max(26, Math.min(80, this.cam.fov * k))); const t = this.ctl.target; this.to(t.clone().add(this.cam.position.clone().sub(t).multiplyScalar(k).clampLength(this.plan ? 40 : 4.2, this.plan ? 260 : 98)), t.clone()); }
 
   /* light follows the office clock */
+  get isNight() { return this.sky2 ? this.sky2 === 'night' : this.own === 'night'; }
+  // Turns day into night and back. When the clock has that light anyway, the picture follows the clock again.
+  get own() { const S = sunTimes(this.sim?.date || '2026-12-27'), m = this.staged ? 660 : this.sim?.min ?? 660; return m > S.rise && m < S.set ? 'day' : 'night'; }
+  setSky(to) { this.sky2 = to === this.own ? '' : to; }
+
   light(min, dt, occupied) {
-    clocks(this.sim?.date, min);
-    const S = sunTimes(this.sim?.date || '2026-12-27'), part = v => Math.min(1, Math.max(0, v)), day = this.night ? 0 : part((S.set + 22 - min) / 55) * part((min - S.rise + 28) / 55), k = this.day === undefined ? 1 : Math.min(1, dt * 2.5); this.day = (this.day ?? day) + (day - (this.day ?? day)) * k; const d = this.day, a = Math.max(-.35, Math.min(1.1, (min - 540) / 540)), all = this.sim?.isOpen || occupied.size > 2;
-    const w = this.wx, goal = this.wxGoal?.() || w; for (const n in w) w[n] += (goal[n] - w[n]) * Math.min(1, k * .6); const c = w.cloud, fy = this.floor * FH; this.sun.target.position.y = fy; this.sun.position.set(CX - 20 + a * 34, 40 + fy, CZ + 26 - a * 6); this.sun.intensity = (.35 + d * 2.75) * (1 - c * .8) * (1 - w.fog * .5); this.sun.color.setHSL(.095 + (1 - d) * .5, .4, .88); const dull = Math.max(c * .8, w.fog); this.scene.environmentIntensity = .12 + d * (.3 + c * .1); this.hemi.intensity = .2 + d * (.5 + dull * .45); this.scene.background.setRGB(.012 + d * (.49 - dull * .03), .025 + d * (.65 - dull * .14), .05 + d * (.76 - dull * .2), THREE.LinearSRGBColorSpace); this.scene.fog.color.copy(this.scene.background); this.scene.fog.near = 90 - w.fog * 72 - w.rain * 20; this.scene.fog.far = 230 - w.fog * 130 - w.rain * 40; this.sky.set(w, d, this.scene.background, this.cam.position, this.skyT = (this.skyT || 0) + Math.min(dt, .1)); const f = this.scene.userData.foliage; if (f) f.emissiveIntensity = .04 + d * .24;
+    if (this.staged) min = 660;
+    clocks(this.sim?.date, min); if (this.sky2 === 'day') min = 660; // day or night chosen by hand; empty: by the clock
+    const S = sunTimes(this.sim?.date || '2026-12-27'), part = v => Math.min(1, Math.max(0, v)), day = this.sky2 === 'night' ? 0 : part((S.set + 22 - min) / 55) * part((min - S.rise + 28) / 55), k = this.day === undefined ? 1 : Math.min(1, dt * 2.5); this.day = (this.day ?? day) + (day - (this.day ?? day)) * k; const d = this.day, a = Math.max(-.35, Math.min(1.1, (min - 540) / 540)), all = this.staged || this.sim?.isOpen || occupied.size > 2;
+    const w = this.wx, goal = this.wxGoal?.() || w; for (const n in w) w[n] += (goal[n] - w[n]) * Math.min(1, k * .6); const c = w.cloud, fy = this.floor * FH; this.sun.target.position.y = fy; this.sun.position.set(CX - 20 + a * 34, (11 + 15 * Math.sin(Math.PI * Math.min(.95, Math.max(.06, (min - S.rise) / (S.set - S.rise))))) + fy, CZ + 26 - a * 6); this.sun.intensity = (.35 + d * 4.4) * (1 - c * .55) * (1 - w.fog * .5); const low = 1 - Math.min(1, Math.min(min - S.rise, S.set - min) / 130); this.sun.color.setHSL(d < .3 ? .6 : .095 - Math.max(0, Math.min(1, low)) * .035, .4 + Math.max(0, Math.min(1, low)) * .45, .88 - Math.max(0, Math.min(1, low)) * .12); // low sun: longer shadows, warmer light
+     const dull = Math.max(c * .8, w.fog); this.scene.environmentIntensity = .12 + d * (.3 + c * .1); this.hemi.intensity = .2 + d * (.5 + dull * .45); this.scene.background.setRGB(.012 + d * (.49 - dull * .03), .025 + d * (.65 - dull * .14), .05 + d * (.76 - dull * .2), THREE.LinearSRGBColorSpace); this.scene.fog.color.copy(this.scene.background); this.scene.fog.near = 90 - w.fog * 72 - w.rain * 20; this.scene.fog.far = 230 - w.fog * 130 - w.rain * 40; this.sky.set(w, d, this.scene.background, this.cam.position, this.skyT = (this.skyT || 0) + Math.min(dt, .1)); if (this.plan) { this.scene.fog.near = 400; this.scene.fog.far = 900; } const f = this.scene.userData.foliage; if (f) f.emissiveIntensity = .04 + d * .24; for (const m of this.scene.userData.town || []) m.emissiveIntensity = (1 - d) * .95;
     if (this.sim?.dev.alarm) { const p = .5 + .5 * Math.sin((this.redT = (this.redT || 0) + Math.min(dt, .1)) * 6); this.hemi.color.setRGB(1, 1 - p * .75, 1 - p * .8); this.hemi.intensity += .5 + p * .7; } else this.hemi.color.set(0xf3f8ff);
-    dimScreens(this.screenK = (this.screenK ?? 1) + ((all ? 1 : .05) - (this.screenK ?? 1)) * k); this.ceil.position.set(CX, fy + 2.95, CZ); this.roof.position.y = this.org.floors.length * FH - .33; this.ceil.material.color.setScalar(all ? .62 + d * .38 : .05 + d * .5);
-    for (const o of ROOMS) { const L = lamps[o.id]; if (!L) continue; const on = this.sim?.dev.lit(o.id); L.on = on; L.level += ((on ? 1 : 0) - L.level) * k; L.light.intensity = L.level * (9 + (1 - d) * 26) * (['work', 'recep', 'dev', 'ceo'].includes(o.id) ? 1.5 : 1); }
+    dimScreens(this.screenK = (this.screenK ?? 1) + ((all || this.tour ? 1 : .05) - (this.screenK ?? 1)) * k); this.roof.position.y = (this.walk.on ? this.org.floors.length * FH : fy + FH) - .33;
+    const eyes = this.walk.on || this.lead || this.tour; // somebody looks round inside: the lamps come on for them
+    for (const o of ROOMS) { const L = lamps[o.id], see = eyes && (o.f || 0) === this.floor; if (!L) continue; const on = this.sim?.dev.lit(o.id) && !this.cut.has(o.id); L.on = on; const dark = 1 - d; L.level += ((on ? 1 : this.cut.has(o.id) ? .4 * dark : this.sim?.dev.get('light:' + o.id, 'auto') === 'off' ? .55 * dark : Math.max(see ? .85 : all && this.sky2 !== 'night' ? .5 : .24, .85 * dark)) - L.level) * k; } // after dark the picture stays easy to read, also in empty rooms; what counts as switched on is dev.lit
+    this.hall = (this.hall ?? 0) + ((all || eyes ? 1 : Math.max(.3, .85 * (1 - d))) - (this.hall ?? 0)) * k; this.field.levels(lamps, this.hall); const sky = d * (1 - c * .45) * (1 - w.fog * .3), alarm = this.sim?.dev.alarm ? this.hemi.color : null;
+    LIGHT.fDay.value = sky * 4; LIGHT.fLamp.value = 1.2 - d * (this.indoor ? .25 : .62); LIGHT.fOpen.value = this.indoor ? 0 : .1 + sky * .34; LIGHT.fSky.value.setRGB(.82 + (1 - d) * -.3, .9 - (1 - d) * .25, 1); LIGHT.fEnv.value = 1.1 / Math.max(.05, this.scene.environmentIntensity); if (alarm) LIGHT.fSky.value.multiply(alarm);
   }
   // A display that is switched off goes black.
   covers() {
-    if (!this.sim) return; if (!this.black) { const m = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: .25 }), back = outer.find(o => !o.f && o.n.z < -.5); this.black = [['show:board', 2.92, 1.27, 4.7, 1.425, 5.944], ['show:charts', 1.94, 1.04, 32.4, 1.5, 7.144], ['show:meet-screen', 2.72, 1.42, 28.1, 1.9, .092, back], ['show:library', 1.44, .84, 33.8, 2.1, .066, back]].map(([id, w, h, x, y, z, o]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.userData.noAO = true; q.position.set(x, y, z); (o ? o.g : this.scene).add(q); if (o) q.position.sub(o.g.position); return [id, q]; }); }
-    if ((this.coverT = (this.coverT || 0) + 1) % 30 !== 1 && !this.still) return; for (const [id, q] of this.black) { const d = this.devList?.find(v => v.id === id); q.visible = !!d && !this.sim.dev.shows(d); }
+    if (!this.sim) return; if (!this.black) { const m = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: .25 }), back = outer.find(o => !o.f && o.n.z < -.5); this.black = [['show:board', 2.92, 1.27, 4.7, 1.425, 5.944], ['show:charts', 1.94, 1.04, 32.4, 1.5, 7.144], ['show:meet-screen', 2.72, 1.42, 28.1, 1.9, .092, back], ['show:library', 1.44, .84, 33.8, 2.1, .066, back], ['show:people', 1.96, 1.1, 14.4, 1.92, .06, back], ['show:ops', 2.31, 1.3, 3.72, 1.7, .06, back], ['show:touch', .72, 1.3, 26.1, .906, 18.1, null, 'top'], ['show:brand', 1.91, 1.08, 29.41, 1.555, 17, null, 'west']].map(([id, w, h, x, y, z, o, way]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.userData.noAO = true; if (way === 'top') q.rotation.x = -Math.PI / 2; if (way === 'west') q.rotation.y = -Math.PI / 2; q.position.set(x, y, z); (o ? o.g : this.scene).add(q); if (o) q.position.sub(o.g.position); return [id, q]; }); }
+    if ((this.coverT = (this.coverT || 0) + 1) % 30 !== 1 && !this.still) return; for (const [id, q] of this.black) { const d = this.devList?.find(v => v.id === id); q.visible = !!d && !this.staged && !this.sim.dev.shows(d); }
   }
   occupied() { const s = new Set(); for (const a of this.actors.values()) if (a.on && !a.who.quiet && !(a.seat || '').startsWith('dock')) { const o = roomAt(a.pos.x, a.pos.z, a.floor); if (o) s.add(o.id); } return s; }
   // guests: visitors are counted too; without it only the staff.
@@ -385,12 +443,12 @@ export class View {
 
   /* labels: project, then hide the ones that would overlap */
   tags() {
-    const list = [], v = new THREE.Vector3(), W = this.w, H = this.h, far = this.cam.position.distanceTo(this.ctl.target), wk = this.walk.on, C = this.cam.position;
-    for (const a of this.actors.values()) if (a.tag) { a.tag.on = a.group.visible && a.floor === this.floor && (this.labels || a === this.sel) && (!wk || a.pos.distanceTo(C) < 7.5); a.tag.v.copy(a.pos).setY(a.pos.y + (a.who.body === 'clean' ? .75 : a.cart ? 1.6 : isSitting(a.pose) && !a.walk ? 1.6 : 2.02)); a.tag.pr = a === this.sel ? 9 : a.walk ? 3 : 1; list.push(a.tag); }
-    for (const t of this.roomTags) { const e = wk ? Math.hypot(t.v.x - C.x, t.v.z - C.z) : 0; t.on = this.labels && (wk ? e > 3.5 && e < 13 : far > 9) && (t.o.f || 0) === this.floor; t.v.y = (t.o.f || 0) * FH + (wk ? 2.3 : 3); list.push(t); }
+    const list = [], v = new THREE.Vector3(), W = this.w, H = this.h, far = this.cam.position.distanceTo(this.ctl.target), wk = this.walk.on, C = this.cam.position, eye = this.indoor || wk;
+    for (const a of this.actors.values()) if (a.tag) { a.tag.on = a.group.visible && a.floor === this.floor && (this.labels || a === this.sel) && !this.cine && !(this.tour && !eye) && (!eye || a !== this.lead?.a && a.pos.distanceTo(C) < 8.5 && this.clear(C.x, C.z, a.pos.x, a.pos.z, a.floor) > .93); a.tag.v.copy(a.pos).setY(a.pos.y + (a.who.body === 'clean' ? .75 : a.cart ? 1.6 : isSitting(a.pose) && !a.walk ? 1.6 : 2.02)); a.tag.pr = a === this.sel ? 9 : a.walk ? 3 : 1; list.push(a.tag); }
+    for (const t of this.roomTags) { const e = wk ? Math.hypot(t.v.x - C.x, t.v.z - C.z) : 0; t.on = this.labels && !this.cine && (eye ? false : far > 9) && (t.o.f || 0) === this.floor; t.v.y = (t.o.f || 0) * FH + (wk ? 2.3 : 3); list.push(t); } if (this.extraTags) list.push(...this.extraTags);
     list.push(...this.devTags);
     if (this.bubble) { const a = this.actors.get(this.bubble.id); this.bubble.on = !!a?.group.visible; if (a) { this.bubble.v.copy(a.pos); this.bubble.v.y += (isSitting(a.pose) && !a.walk ? 1.6 : 2.05) + (a.who.body === 'clean' ? -1.3 : 0); if (a.tag) a.tag.on = false; } list.push(this.bubble); }
-    for (const g of this.talks) if (g.who) { const a = g.who, q = g.tag; q.on = a.group.visible && a.floor === this.floor && this.cam.position.distanceTo(a.pos) < (wk ? 9 : 34); q.v.copy(a.pos).setY(a.pos.y + (isSitting(a.pose) ? 1.62 : 2.05)); if (q.on && a.tag) a.tag.on = false; list.push(q); }
+    for (const g of this.talks) if (g.who) { const a = g.who, q = g.tag; q.on = a.group.visible && a.floor === this.floor && this.cam.position.distanceTo(a.pos) < (eye ? 9 : 34) && (!eye || this.clear(C.x, C.z, a.pos.x, a.pos.z, a.floor) > .93); q.v.copy(a.pos).setY(a.pos.y + (isSitting(a.pose) ? 1.62 : 2.05)); if (q.on && a.tag) a.tag.on = false; list.push(q); }
     if (this.card) { const a = this.actors.get(this.card.id), c = this.card; c.on = !!a?.group.visible && a.floor === this.floor; if (a) { c.v.copy(a.pos).setY(a.pos.y + (a.who.body === 'clean' ? .62 : a.cart ? 1.5 : isSitting(a.pose) && !a.walk ? 1.52 : 1.93)); if (a.tag && c.on) a.tag.on = false; } list.push(c); }
     list.sort((a, b) => b.pr - a.pr); const used = [];
     for (const t of list) { let show = t.on, x, y; if (show) { v.copy(t.v).project(this.cam); x = (v.x + 1) / 2 * W; y = (1 - v.y) / 2 * H; const p = this.pad; if (t.keep && v.z < 1) { const w = (t.tw ||= t.e.offsetWidth) / 2; const top = p.t + (t.th ||= t.e.offsetHeight) + 4; if (y < top - 14) { x += x + w * 2 + 90 < W - p.r ? w + (wk ? 95 : 20) : -w - (wk ? 95 : 20); } x = Math.max(p.l + w + 8, Math.min(W - p.r - w - 8, x)); y = Math.max(top, Math.min(H - p.b - 8, y)); } show = v.z < 1 && x > p.l + 10 && x < W - p.r - 10 && y > p.t + 8 && y < H - p.b - 4; } if (show) { t.tw ||= t.e.offsetWidth || 90; const w = t.tw / 2 + 2, q = [x - w, y - (t.th || 25), x + w, y + 1]; if (used.some(u => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1])) show = false; else used.push(q); } if (show) t.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (t.vis !== show) { t.vis = show; t.e.style.visibility = show ? 'visible' : 'hidden'; } }
@@ -398,16 +456,24 @@ export class View {
 
   frame(dt, t, pace, min) {
     for (const a of this.actors.values()) { if (a.av && a.on && sex(a.lookId) === 'f') wrap(a.av, this.looks[a.lookId], a.act === 'pray' || (a.av.robe && a.walk), Math.floor(a.o * 100)); a.update(dt * pace, t); } // women put the prayer clothes on as they leave the desk and take them off when they are back
-    for (const a of this.walkers) { a.pos.x += a.dir * a.speed * dt; if (Math.abs(a.pos.x - CX) > 58) a.pos.x = CX - a.dir * 57; a.group.rotation.y = a.dir * Math.PI / 2; a.play('walk'); a.av.mixer.update(dt); } this.world.update(dt, t); if (pace) this.life(dt * pace); this.slide(dt || .016);
-    const f = this.fly, wk = this.walk; if (wk.on) wk.update(dt); else if (f) { f.k = Math.min(1, f.k + dt / 1.5); const e = f.k < .5 ? 4 * f.k ** 3 : 1 - (-2 * f.k + 2) ** 3 / 2; this.cam.position.lerpVectors(f.p0, f.p, e); this.ctl.target.lerpVectors(f.t0, f.t, e); if (f.k >= 1) this.fly = null; }
-    else if (this.follow) { const g = this.follow.pos, q = this.ctl.target; if (this.follow.floor !== this.floor) { this.follow = null; this.ctl.update(); } const k = Math.min(1, dt * 5), dx = (g.x - q.x) * k, dz = (g.z - q.z) * k; q.x += dx; q.z += dz; this.cam.position.x += dx; this.cam.position.z += dz; }
+    for (const a of this.walkers) { a.pos.x += a.dir * a.speed * dt; if (Math.abs(a.pos.x - CX) > 58) a.pos.x = CX - a.dir * 57; a.group.rotation.y = a.dir * Math.PI / 2; a.play('walk'); a.av.mixer.update(dt); } this.world.update(dt, t); if (this.lead) this.leadStep(dt); if (pace) this.life(dt * pace); this.slide(dt || .016);
+    const f = this.fly, wk = this.walk; if (wk.on) wk.update(dt); else if (this.cine) this.cineStep(dt); else if (this.tour) ; else if (f) { f.k = Math.min(1, f.k + dt / (f.T || 1.5)); const e = f.k < .5 ? 4 * f.k ** 3 : 1 - (-2 * f.k + 2) ** 3 / 2; this.cam.position.lerpVectors(f.p0, f.p, e); this.ctl.target.lerpVectors(f.t0, f.t, e); if (f.k >= 1) this.fly = null; }
+    else if (this.lead) this.leadCam(dt); else if (this.follow) { const g = this.follow.pos, q = this.ctl.target; if (this.follow.floor !== this.floor) { this.follow = null; this.ctl.update(); } const k = Math.min(1, dt * 5), dx = (g.x - q.x) * k, dz = (g.z - q.z) * k; q.x += dx; q.z += dz; this.cam.position.x += dx; this.cam.position.z += dz; }
     if (this.goalPad) { let ch = 0; for (const n of ['l', 'r', 't', 'b']) { const e = this.goalPad[n] - this.pad[n]; if (Math.abs(e) > .5) { this.pad[n] += this.still ? e : e * Math.min(1, dt * 7); ch = 1; } } if (ch) this.shift(); }
-    for (const k in this.cups) { const c = this.cups[k]; c.visible = c.until > this.min && (seats[k]?.f || 0) <= this.floor; } for (const d of this.dirt) d.m.visible = d.f <= this.floor;
-    for (const a of this.actors.values()) a.group.visible = a.on && !a.ride && a.floor <= this.floor && !(wk.on && Math.hypot(a.pos.x - wk.x, a.pos.z - wk.z) < .36); if (this.live) this.live.visible = !!this.watching && this.floor === (seats[this.actors.get(this.watching)?.who.seat]?.f || 0);
-    if (wk.on) { const out = !wk.f && wk.z > 23; if (out !== this.outs) { this.outs = out; (this.upper || []).forEach((g, i) => g.visible = out || i + 1 <= this.floor); } } else this.ctl.update(); this.cam.updateMatrixWorld();
-    for (const o of outer) { const face = !wk.on && (o.f || 0) === this.floor && o.n.dot(this.cam.position.clone().sub(o.p)) > 0; o.s += ((face ? 0 : 1) - o.s) * (this.still ? 1 : Math.min(1, dt * 6)); o.g.scale.y = Math.max(.001, o.s); o.g.visible = o.s > .02; }
-    this.light(min, this.still ? 9 : dt, this.occ = this.occupied()); this.deviceTick(t); this.covers(); this.tags(); this.comp.render(dt);
+    for (const k in this.cups) { const c = this.cups[k]; c.visible = c.until > this.min && (seats[k]?.f || 0) <= this.floor && !this.layers.empty; } for (const d of this.dirt) d.m.visible = d.f <= this.floor;
+    for (const a of this.actors.values()) a.group.visible = (this.layers.people || !!a.lead) && a.on && !a.ride && a.floor <= this.floor && !(wk.on && Math.hypot(a.pos.x - wk.x, a.pos.z - wk.z) < .36); if (this.live) this.live.visible = !!this.watching && this.floor === (seats[this.actors.get(this.watching)?.who.seat]?.f || 0);
+    if (wk.on) { const out = !wk.f && wk.z > 23; if (out !== this.outs) { this.outs = out; (this.upper || []).forEach((g, i) => g.visible = out || i + 1 <= this.floor); } } else if (this.cine || this.lead || this.tour) this.cam.lookAt(this.ctl.target); else this.ctl.update(); this.cam.updateMatrixWorld();
+    for (const o of outer) { const face = !this.indoor && !this.layers.walls && (o.f || 0) === this.floor && o.n.dot(this.cam.position.clone().sub(o.p)) > 0; o.s += ((face ? 0 : 1) - o.s) * (this.still || this.snap ? 1 : Math.min(1, dt * 6)); o.g.scale.y = Math.max(.001, o.s); o.g.visible = o.s > .02; }
+    this.light(min, this.still || this.snap ? 9 : dt, this.occ = this.occupied()); this.deviceTick(t); this.covers(); this.onFrame?.(dt, t); this.tags(); this.r.shadowMap.needsUpdate = this.still || this.snap || (this.tick = (this.tick || 0) + 1) % 2 === 0; this.snap = false; this.comp.render(dt);
   }
   // Step quality down when the device cannot keep up.
-  lighter() { if (this.ao.enabled) this.ao.enabled = false; else if (this.px > 1) { this.px = 1; this.resize(); } else if (this.sun.shadow.mapSize.x > 1024) { this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } else return false; return true; }
+  lighter() { if (this.quality !== 'auto') return true; if (this.px > 1.25) this.px = 1.25; else if (this.px > 1) this.px = 1; else if (this.sun.shadow.mapSize.x > 1024) { this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; return true; } else if (this.ao.enabled) { this.ao.enabled = this.comp.glow.enabled = false; return true; } else if (this.px > .8) this.px = .8; else return false; this.resize(); return true; }
+  // The stored light and the ceiling of the floor on view.
+  relight() { const f = this.floor, key = this.key + (this.org?.depts.some(d => d.slot === 'lounge') ? 'd' : ''); if (this.ceilKey !== key) { this.ceilKey = key; for (const k in this.ceils) { this.scene.remove(this.ceils[k]); this.ceils[k].traverse(o => o.geometry?.dispose()); delete this.ceils[k]; } } this.field.show(this.scene, f, key, lampsOf(f)).then(() => { clearTimeout(this.prepT); this.prepT = setTimeout(() => { for (let i = 0; i <= (this.upper || []).length; i++) if (i !== this.floor) this.field.prep(this.scene, i, key, lampsOf(i)); }, 400); }); this.shell(); }
+  // Before the first picture: pictures loaded, light worked out, everything the rooms need sent to the graphics card, so that the first walk inside does not stop.
+  async warm(tell = () => { }) {
+    const wait = ms => new Promise(r => setTimeout(r, ms)); let here = 0; const all = ready.length; for (const p of ready) p.then(() => tell(.45 + .25 * ++here / all)); await Promise.race([Promise.all(ready), wait(8000)]); tell(.72); for (let i = 0; i < 90 && !this.field.done.has(0); i++) await wait(100); tell(.84); await wait(30); const seen = []; this.inside = true; this.shell(); this.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLineSegments) { for (const m of [o.material].flat()) for (const k in m) if (m[k]?.isTexture && m[k].image) try { this.r.initTexture(m[k]); } catch { } if (o.frustumCulled) { seen.push(o); o.frustumCulled = false; } } });
+    tell(.92); try { await Promise.race([this.r.compileAsync(this.scene, this.cam), wait(6000)]); this.r.shadowMap.needsUpdate = true; this.comp.render(.001); } catch { } for (const o of seen) o.frustumCulled = true; this.inside = false; this.shell();
+  }
 }
+Object.assign(View.prototype, CAMERA, PERFORM);

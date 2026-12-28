@@ -1,4 +1,5 @@
 // Office clock (real time), task engine, attendance log and saving. Knows nothing about 3D.
+import { jobWords } from './jobs.js';
 import { Desk } from './hr.js';
 import { Devices } from './devices.js';
 import { Activity } from './activity.js';
@@ -12,6 +13,7 @@ import { Buying } from './buy.js';
 import { demoSource as src, doing, praying, prays, isOff, nextWorkday, clockAt } from './data.js';
 import { PRAYER } from './sky.js';
 const PRI = { high: 3, normal: 2, low: 1 };
+const jobKey = s => s.job ? `${s.job} ${s.jobFrom} ${s.jobAt} ${s.job === 'own' ? s.duty : ''}` : '';
 const WORDS = { r1: ['রিপোর্ট', 'ডেটা', 'ডাটা', 'বিশ্লেষণ', 'গবেষণা', 'তুলনা', 'hisab', 'bisleshon'], h11: ['টেস্ট'], h12: ['বাজেট', 'ট্যাক্স'], h13: ['টেন্ডার', 'চুক্তি'], r2: ['লেখ', 'লিখ', 'অনুবাদ', 'ইমেইল', 'পোস্ট', 'চিঠি', 'নোটিশ', 'likho', 'lekho', 'onubad'], r3: ['কাস্টমার', 'অতিথি', 'উত্তর', 'অ্যাপয়েন্টমেন্ট', 'uttor'], s1: ['চা ', 'নাস্তা', 'cha ', 'nasta'], r5: ['পরিষ্কার', 'poriskar', 'clean', 'moyla'], r4: ['আনো', 'আনা', 'পৌঁছ', 'পার্সেল', 'niye', 'anbe'], h1: ['প্রজেক্ট', 'মিটিং', 'পরিকল্পনা'], h2: ['ডিজাইন', 'ব্যানার', 'লোগো'], h3: ['কোড', 'সফটওয়্যার', 'ওয়েবসাইট', 'বাগ'], h4: ['ইনভয়েস', 'বেতন', 'বিল', 'হিসাব'], h5: ['বিক্রি', 'সেলস', 'কোটেশন'], h6: ['নিয়োগ', 'ছুটি', 'ইন্টারভিউ'], h7: ['সার্ভার', 'নেটওয়ার্ক', 'ব্যাকআপ'], h8: ['মার্কেটিং', 'ক্যাম্পেইন', 'বিজ্ঞাপন'] };
 
 export class Sim extends EventTarget {
@@ -30,7 +32,7 @@ export class Sim extends EventTarget {
   // Rebuild a day by replaying it from opening time to the given minute. Card punches already saved for the day are kept.
   load(date, min) {
     const o = this.org, was = this.saved[date]; this.date = date; this.min = min; this.now = Math.floor(min); this.plans = Object.fromEntries(this.staff.map(s => [s.id, this.plan(s, min)])); this.remeet(true); const end = this.end; this.ended = min >= end; if (this.decDay !== date) { this.dec = {}; this.decDay = date; }
-    this.notes.log = {}; this.life.reset(); this.visitors.reset(); this.day = { date, att: {}, done: {}, served: 0, cleaned: 0, late: o.late, rt: 1 }; this.act = {}; this.tasks = src.tasks(date, o.hours).filter(t => !this.closed && this.person(t.who)).map(t => ({ ...t, prog: 0, status: 'queued', at: o.start }));
+    this.notes.log = {}; this.life.reset(); this.visitors.reset(); this.day = { date, att: {}, done: {}, served: 0, cleaned: 0, late: o.late, rt: 1 }; this.act = {}; this.jobs = new Map(this.staff.map(s => [s.id, jobKey(s)])); this.tasks = src.tasks(date, o.hours, this.staff).filter(t => !this.closed && this.person(t.who)).map(t => ({ ...t, prog: 0, status: 'queued', at: t.from || o.start }));
     for (const t of this.mine) if (t.date <= date && this.person(t.who)) { if (t.status === 'done' && t.doneOn === date) this.day.done[t.who] = (this.day.done[t.who] || 0) + 1; else if (t.status !== 'done' && t.status !== 'review' && (t.reOn || t.date) === date) { t.prog = t.re || 0; t.status = 'queued'; } this.tasks.push(t); }
     this.replay = true; for (let m = o.start; m <= Math.min(Math.floor(min), end); m++) this.minute(m); this.replay = false; this.now = Math.floor(min); if (was?.rt) for (const k of ['served', 'cleaned']) this.day[k] = Math.max(this.day[k], was[k] || 0); this.emit('day'); this.notes.keep();
   }
@@ -47,6 +49,7 @@ export class Sim extends EventTarget {
   // The company setup changed during the day: new people get a plan, removed ones disappear, new hours apply at once.
   sync(what) {
     this.hr.memo = {}; this.remeet(true); const ids = new Set(this.staff.map(s => s.id)); this.day.late = this.org.late;
+    for (const s of this.staff) if (this.jobs && this.jobs.get(s.id) !== jobKey(s)) { this.jobs.set(s.id, jobKey(s)); if (this.closed) continue; this.tasks = this.tasks.filter(t => !(t.demo && t.who === s.id && t.status !== 'done' && t.status !== 'review')); const have = new Set(this.tasks.map(t => t.id)); for (const t of src.tasks(this.date, this.org.hours, this.staff)) if (t.who === s.id && !t.until && !have.has(t.id) && this.min < this.org.close) this.tasks.push({ ...t, prog: 0, status: 'queued', at: t.from || Math.floor(this.min) }); }
     for (const s of this.staff) { const p = this.plans[s.id]; if (!p) this.plans[s.id] = this.plan(s); else if (p.mat != null !== prays(s) && !p.absent) { const q = this.plan(s); p.pray = q.pray || []; p.mat = q.mat; } if (p && what === 'hours') { const a = this.day.att[s.id], q = this.plan(s); if (a) { q.in = a.in; if (a.out && !q.absent) { if (q.out > this.min) a.out = null; else q.out = a.out; } } q.punched = !!a; this.plans[s.id] = q; } } this.ended = this.min >= this.end;
     for (const id of Object.keys(this.plans)) if (!ids.has(id)) { delete this.plans[id]; delete this.act[id]; delete this.day.att[id]; delete this.day.done[id]; } this.tasks = this.tasks.filter(t => ids.has(t.who)); this.queueDay();
   }
@@ -69,7 +72,7 @@ export class Sim extends EventTarget {
   pair(s, a) { const rest = v => v === 'break' || v === 'pray'; if (!rest(a) || (s.svc !== 'desk' && s.svc !== 'guard') || rest(this.act[s.id])) return a; if (!this.staff.some(o => o !== s && o.svc === s.svc && rest(this.act[o.id]))) return a; if (a === 'pray') { const p = this.plans[s.id], q = p.pray[praying(s, p, this.now, this.meets)]; q[0]++; q[1]++; } return 'work'; } // the prayer starts later and keeps its length
   active(id) { let best = null, bs = -1; for (const t of this.tasks) if (t.who === id && t.status !== 'done' && t.status !== 'review' && (t.at || 0) <= this.now) { const s = (t.first ? 1000 : 0) + (t.demo ? 0 : 100) + PRI[t.pri] * 5 + (t.status === 'doing' ? (t.demo ? 50 : 1) : 0); if (s > bs) { bs = s; best = t; } } return best; }
   minute(m) {
-    this.now = m; let changed = false;
+    this.now = m; let changed = false; if (this.tasks.some(t => t.until <= m)) this.tasks = this.tasks.filter(t => !(t.until <= m) || t.status === 'done' || t.status === 'review');
     // Decisions already made on today's demo tasks are repeated when the day is replayed.
     if (this.replay) for (const t of this.tasks) if (t.demo && t.status === 'review') { const q = this.dec[t.id]?.[t.k || 0]; if (q && q.at <= m) { t.k = (t.k || 0) + 1; q.s === 'ok' ? this.close(t) : this.again(t, q.note); } }
     for (const s of this.staff) {
@@ -99,7 +102,7 @@ export class Sim extends EventTarget {
   close(t) { t.status = 'done'; t.doneAt = this.now; t.doneOn = this.date; this.day.done[t.who] = (this.day.done[t.who] || 0) + 1; if (!this.replay) this.emit('done', t); this.saveTask(t); }
 
   /* tasks */
-  match(text) { const w = text.toLowerCase(); let best = null, bs = -99; for (const s of this.staff) { if (s.svc === 'bar' && !/cook|kitchen|রান্না/.test(w)) continue; if (this.plans[s.id]?.absent) continue; let n = 0; for (const k of (s.skills || '').split(' ')) if (k && (/^[a-z0-9]+$/.test(k) ? new RegExp('\\b' + k).test(w) : w.includes(k))) n += 2; for (const k of WORDS[s.id] || []) if (w.includes(k)) n += 2; if (this.act[s.id] === 'off') n -= 1; n -= this.tasks.filter(t => t.who === s.id && t.status !== 'done' && t.status !== 'review' && !t.demo).length * .6; if (s.ai) n += .3; if (n > bs) { bs = n; best = s; } } return best; }
+  match(text) { const w = text.toLowerCase(); let best = null, bs = -99; for (const s of this.staff) { if (s.svc === 'bar' && !/cook|kitchen|রান্না/.test(w)) continue; if (this.plans[s.id]?.absent) continue; let n = 0; for (const k of (s.skills || '').split(' ')) if (k && (/^[a-z0-9]+$/.test(k) ? new RegExp('\\b' + k).test(w) : w.includes(k))) n += 2; for (const k of s.job ? jobWords(s) : WORDS[s.id] || []) if (w.includes(k)) n += 2; if (this.act[s.id] === 'off') n -= 1; n -= this.tasks.filter(t => t.who === s.id && t.status !== 'done' && t.status !== 'review' && !t.demo).length * .6; if (s.ai) n += .3; if (n > bs) { bs = n; best = s; } } return best; }
   // now: a command. The person drops the other work and begins at once; with an AI connected desk workers write a real result.
   add({ title, titleBn, detail, who, pri, dueOn, due, now, id, free, repeat }) {
     const s = who ? this.person(who) : this.match(title + ' ' + detail), t = { id: id || 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, ...(titleBn ? { titleBn } : {}), ...(free ? { free: true } : {}), ...(repeat ? { repeat } : {}), detail, who: s.id, auto: !who, pri, est: s.ai || (now && this.ai && !s.svc) ? 3 : s.kind === 'robot' ? 25 : 60, rt: 1, at: Math.floor(this.min), date: this.date, prog: 0, status: 'queued', made: Date.now(), ...(dueOn ? { dueOn, due } : {}) };

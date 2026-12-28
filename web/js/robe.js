@@ -1,5 +1,6 @@
 // Prayer clothes for women: a wide robe to the floor and a long veil, worn over their own clothes and moving with the same skeleton.
 import * as THREE from 'three';
+import { hooks } from './kit.js';
 const COLORS = [0x23262d, 0x2f3a4d, 0x4b3b46, 0x3d4a44, 0x5a4a3f, 0x39424c];
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const made = new Map(), cloth = COLORS.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide }));
@@ -45,7 +46,7 @@ function sew(look, bones, inverses) {
 }
 // The veil has an opening for the face, cut smoothly in the shader.
 const veils = new Map();
-function veil(look, n, f) { const k = look.id + n; if (!veils.has(k)) { const m = cloth[n].clone(); m.color.lerp(new THREE.Color(0xffffff), .07); m.onBeforeCompile = s => { s.uniforms.face = { value: f }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec4 face;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vRest.z > face.w && length(vec2(vRest.x / face.y, (vRest.y - face.x) / face.z)) < 1.) discard;'); }; m.customProgramCacheKey = () => 'veil'; veils.set(k, m); } return veils.get(k); }
+function veil(look, n, f) { const k = look.id + n; if (!veils.has(k)) { const m = cloth[n].clone(); m.color.lerp(new THREE.Color(0xffffff), .07); m.onBeforeCompile = s => { hooks.lit(s); s.uniforms.face = { value: f }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec4 face;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vRest.z > face.w && length(vec2(vRest.x / face.y, (vRest.y - face.x) / face.z)) < 1.) discard;'); }; m.customProgramCacheKey = () => 'veil'; veils.set(k, m); } return veils.get(k); }
 
 // Put the prayer clothes on a figure or take them off again.
 export function wrap(av, look, on, n = 0) {

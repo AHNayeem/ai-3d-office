@@ -41,8 +41,9 @@ const legW = s => (x, y) => { const k = side(s), e = ss(.55, .43, y), h = ss(.1,
 const trunkW = (x, y) => { const t = ss(1, 1.17, y); return [['hips', 1 - t], ['chest', t]]; };
 
 /* ---------- robots ---------- */
-function robot(tint) {
-  const s = new Sculpt(), W = '#f2f5f5', G = '#23292e';
+// style: classic, round, box or crest; shellC is the colour of the body.
+function robot(tint, style, shellC) {
+  const s = new Sculpt(), W = shellC || '#f2f5f5', G = '#23292e';
   for (const k of [1, -1]) {
     const q = side(k);
     s.add(loft([[.1, .036, .04, k * .1], [.14, .05, .056, k * .1, -.004], [.3, .06, .068, k * .1, -.012], [.43, .054, .06, k * .1]], { pow: 2.6 }), W, 'kn' + q).add(orb(k * .1, .49, 0, .052, .056, .056), G, 'kn' + q);
@@ -54,19 +55,29 @@ function robot(tint) {
   s.add(loft([[.84, .1, .08], [.9, .145, .105], [.97, .13, .095]], { seg: 28, pow: 2.8 }), W, 'hips').add(loft([[.95, .1, .08], [1.13, .1, .08]], { seg: 20 }), G, trunkW);
   s.add(loft([[1.1, .115, .09], [1.16, .15, .112], [1.3, .19, .13], [1.4, .176, .118], [1.45, .1, .075], [1.465, .06, .05]], { seg: 36, rows: 5, pow: 2.7 }), (x, y, z) => z > .06 && Math.abs(x) < .055 && y > 1.24 && y < 1.33 ? tint : W, 'chest');
   s.add(loft([[1.44, .043, .043], [1.55, .04, .04]], { rows: 2, seg: 16 }), G, 'head');
+  if (style === 'round') {
+    s.add(orb(0, 1.652, 0, .128, .124, .12, 30), W, 'head').add(orb(0, 1.648, .046, .1, .076, .086, 26), '#0a1216', 'head').add(loft([[1.765, .006, .006], [1.83, .005, .005]], { rows: 1, seg: 8 }), G, 'head').add(orb(0, 1.842, 0, .018, .018, .018, 12), tint, 'head');
+    for (const k of [1, -1]) s.add(orb(k * .127, 1.65, 0, .02, .044, .044, 16), tint, 'head'); return s.geometry();
+  }
+  if (style === 'box') {
+    s.add(loft([[1.53, .09, .08], [1.55, .112, .098], [1.74, .112, .098], [1.76, .092, .08]], { seg: 32, rows: 3, pow: 6 }), W, 'head').add(loft([[1.568, .09, .076, 0, .032], [1.58, .096, .08, 0, .032], [1.71, .096, .08, 0, .032], [1.722, .09, .076, 0, .032]], { seg: 28, rows: 2, pow: 7 }), '#0a1216', 'head');
+    for (const k of [1, -1]) s.add(loft([[1.6, .012, .034, k * .118], [1.69, .012, .034, k * .118]], { seg: 12, rows: 2, pow: 5 }), tint, 'head'); return s.geometry();
+  }
+  if (style === 'crest') { s.add(orb(0, 1.768, -.012, .016, .05, .098, 16), tint, 'head'); for (const k of [1, -1]) s.add(orb(k * .208, 1.432, 0, .058, .036, .058), tint, 'sh' + side(k)); }
   s.add(loft([[1.52, .05, .06], [1.545, .08, .088], [1.63, .102, .108], [1.72, .092, .098], [1.765, .055, .06], [1.778, .012, .014]], { seg: 32, rows: 5, pow: 2.5 }), W, 'head').add(orb(0, 1.638, .034, .087, .062, .085, 24), '#0a1216', 'head');
   for (const k of [1, -1]) s.add(orb(k * .103, 1.635, 0, .016, .036, .036, 14), tint, 'head');
   return s.geometry();
 }
-function cartBot(tint) { // delivery robot with trays
-  const b = new Batch(), p = b.at(), m = M['tint' + tint] ||= new THREE.MeshStandardMaterial({ color: tint, roughness: .4 }); m.userData.tile = 0;
-  p.box(M.white, .46, .24, .5, 0, .05, 0, { r: .09 }); p.box(m, .47, .03, .51, 0, .13, 0, { r: .012 }); for (const s of [-1, 1]) p.cyl(M.dark, .06, .06, .06, s * .19, .0, 0, { rz: Math.PI / 2 });
-  for (const s of [-1, 1]) p.box(M.white, .035, .86, .06, s * .2, .27, -.14, { r: .012 }); for (const y of [.42, .68, .94]) { p.box(M.white, .43, .025, .42, 0, y, .02, { r: .01 }); p.box(M.dark, .38, .006, .36, 0, y + .025, .02); }
-  p.box(M.coral, .15, .1, .15, .1, .45, .04, { r: .01 }); p.box(M.white, .38, .26, .1, 0, 1.13, -.1, { r: .045 }); p.box(M.dark, .32, .19, .02, 0, 1.165, -.055, { r: .02 });
+const coat = (hex, k) => { const m = M[k + hex] ||= new THREE.MeshStandardMaterial({ color: hex, roughness: .4 }); m.userData.tile = 0; return m; };
+function cartBot(tint, shellC) { // delivery robot with trays
+  const b = new Batch(), p = b.at(), m = coat(tint, 'tint'), W = shellC ? coat(shellC, 'coat') : M.white;
+  p.box(W, .46, .24, .5, 0, .05, 0, { r: .09 }); p.box(m, .47, .03, .51, 0, .13, 0, { r: .012 }); for (const s of [-1, 1]) p.cyl(M.dark, .06, .06, .06, s * .19, .0, 0, { rz: Math.PI / 2 });
+  for (const s of [-1, 1]) p.box(W, .035, .86, .06, s * .2, .27, -.14, { r: .012 }); for (const y of [.42, .68, .94]) { p.box(W, .43, .025, .42, 0, y, .02, { r: .01 }); p.box(M.dark, .38, .006, .36, 0, y + .025, .02); }
+  p.box(M.coral, .15, .1, .15, .1, .45, .04, { r: .01 }); p.box(W, .38, .26, .1, 0, 1.13, -.1, { r: .045 }); p.box(M.dark, .32, .19, .02, 0, 1.165, -.055, { r: .02 });
   for (const s of [-1, 1]) p.box(M.glow, .05, .075, .01, s * .07, 1.225, -.042, { r: .02 }); return b.build(new THREE.Group());
 }
-function cleaner() { // floor-cleaning robot with a spinning brush
-  const g = new THREE.Group(), b = new Batch(), p = b.at(); p.cyl(M.white, .27, .3, .16, 0, .05, 0, { n: 40 }); p.cyl(M.dark, .305, .305, .05, 0, .04, 0, { n: 40 }); p.cyl(M.white, .2, .26, .2, 0, .21, 0, { n: 40 }); p.cyl(M.dark, .205, .205, .02, 0, .41, 0, { n: 40 }); p.box(M.dark, .24, .1, .03, 0, .25, .215, { r: .02, rx: -.28 }); for (const s of [-1, 1]) p.box(M.glow, .035, .045, .01, s * .05, .28, .228, { r: .01, rx: -.28 }); b.build(g);
+function cleaner(tint, shellC) { // floor-cleaning robot with a spinning brush
+  const W = shellC ? coat(shellC, 'coat') : M.white, g = new THREE.Group(), b = new Batch(), p = b.at(); if (tint) p.cyl(coat(tint, 'tint'), .268, .268, .018, 0, .205, 0, { n: 40 }); p.cyl(W, .27, .3, .16, 0, .05, 0, { n: 40 }); p.cyl(M.dark, .305, .305, .05, 0, .04, 0, { n: 40 }); p.cyl(W, .2, .26, .2, 0, .21, 0, { n: 40 }); p.cyl(M.dark, .205, .205, .02, 0, .41, 0, { n: 40 }); p.box(M.dark, .24, .1, .03, 0, .25, .215, { r: .02, rx: -.28 }); for (const s of [-1, 1]) p.box(M.glow, .035, .045, .01, s * .05, .28, .228, { r: .01, rx: -.28 }); b.build(g);
   const br = new Batch(), q = br.at(); for (let i = 0; i < 10; i++) q.box(M.coral, .03, .025, .2, Math.sin(i * .628) * .2, .008, Math.cos(i * .628) * .2, { ry: i * .628 }); g.userData.brush = br.build(new THREE.Group()); g.userData.brush.position.z = .16; g.add(g.userData.brush); return g;
 }
 
@@ -84,6 +95,10 @@ function reach(up, fore, hand, target, pole) {
   turn(up, vb.clone().sub(va), vp.clone().sub(va)); fore.getWorldPosition(vb); hand.getWorldPosition(vc); turn(fore, vc.clone().sub(vb), va.clone().addScaledVector(vd, d).sub(vb));
 }
 
+// Speaking: arms, hands and fingers of the recorded talking movement, laid over whatever the body is doing, so that people explain with their hands while they sit as well.
+const ARMS = ['L', 'R'].flatMap(n => ['Clavicle', 'UpperArm', 'Forearm', 'Hand', ...[0, 1, 2, 3, 4].flatMap(k => [`Finger${k}`, `Finger${k}1`, `Finger${k}2`])].map(b => `Bip01_${n}_${b}`)), WORDS = ['gestic_talk_neutral_01', 'gestic_talk_neutral_02'], heads = new WeakMap(), YUP = new THREE.Vector3(0, 1, 0);
+const tracks = c => { let l = heads.get(c); if (!l) { l = [...ARMS, 'Bip01_Head'].map(b => [b, c.tracks.find(t => t.name === b + '.quaternion')?.createInterpolant()]).filter(q => q[1]); heads.set(c, l); } return l; };
+
 // One round of prayer: seconds, how far the hips drop and move back, how far the back bends, kneeling, head, and where the hands are.
 const PRAY = [[13, 0, 0, .04, 0, .22, [.045, 1.07, .2]], [5, .03, -.1, 1.42, 0, .1, [.12, .53, .14]], [3, 0, 0, .02, 0, .1, [.2, .8, .06]], [5, .5, -.02, 1.92, 1, -.35, [.23, .05, .66]], [4, .67, -.2, .1, 1, .2, [.12, .4, .1]], [5, .5, -.02, 1.92, 1, -.35, [.23, .05, .66]]], ROUND = PRAY.reduce((n, p) => n + p[0], 0), lat = new THREE.Vector3();
 const tilt = (bone, axis, a) => { q1.setFromAxisAngle(axis, a); bone.getWorldQuaternion(q2); q1.multiply(q2); bone.parent.getWorldQuaternion(q2).invert(); bone.quaternion.copy(q2.multiply(q1)); bone.updateWorldMatrix(false, true); };
@@ -98,16 +113,16 @@ export class Actor {
   // who.look names an avatar; look and clips are the loaded avatar and its motion set.
   constructor(who, look, clips) {
     this.who = who; this.group = new THREE.Group(); this.walk = null; this.phase = Math.random() * 6; this.k = Object.assign({ hip: 0, kn: 0, ch: 0 }, POSES.stand); this.gait = 0; this.pose = 'stand'; this.seat = null; this.o = Math.random() * 9; this.speed = 1.15; this.reachK = 0;
-    if (who.body) { this.cart = who.body === 'clean' ? cleaner() : cartBot(who.tint); this.group.add(this.cart); this.speed = who.body === 'clean' ? .9 : 1.15; if (who.body === 'cart') this.cupsOn = [0, 1, 2, 3].map(i => { const c = cupMesh(); c.position.set(i % 2 ? .1 : -.1, .967, i > 1 ? .12 : -.02); c.visible = false; this.cart.add(c); return c; }); }
+    if (who.body) { this.cart = who.body === 'clean' ? cleaner(who.tint, who.shell) : cartBot(who.tint, who.shell); this.group.add(this.cart); this.speed = who.body === 'clean' ? .9 : 1.15; if (who.body === 'cart') this.cupsOn = [0, 1, 2, 3].map(i => { const c = cupMesh(); c.position.set(i % 2 ? .1 : -.1, .967, i > 1 ? .12 : -.02); c.visible = false; this.cart.add(c); return c; }); }
     else if (look) {
       this.av = person(look); this.group.add(this.av.root); this.clips = clips; this.var = Math.floor(Math.random() * 2); this.speed = (clips.walk_neutral_01.speed || 1.2) * (1.02 + Math.random() * .12); if (who.svc === 'serve') this.speed *= 1.25; this.group.scale.setScalar(.96 + ((who.name || '').length % 5) * .012);
       if (who.svc === 'serve') { this.tray = trayMesh(); this.tray.position.set(0, 1.03, .4); this.tray.visible = false; this.group.add(this.tray); this.cupsOn = this.tray.userData.cups; }
     } else {
       this.bones = {}; const list = []; for (const n of NAMES) { const [pa, x, y, z] = JOINTS[n], b = new THREE.Bone(), o = pa ? JOINTS[pa] : [0, 0, 0, 0]; b.position.set(x - o[1], y - o[2], z - o[3]); if (pa) this.bones[pa].add(b); this.bones[n] = b; list.push(b); }
-      const m = new THREE.SkinnedMesh(robot(who.tint), shell); m.add(this.bones.hips); m.bind(new THREE.Skeleton(list)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); for (const s of [1, -1]) { const e = new THREE.Mesh(eyeGeo, M.glow); e.position.set(s * .032, .15, .116); this.bones.head.add(e); } this.group.scale.setScalar(.95); this.speed = 1.1;
+      const m = new THREE.SkinnedMesh(robot(who.tint, who.style, who.shell), shell); m.add(this.bones.hips); m.bind(new THREE.Skeleton(list)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); for (const s of [1, -1]) { const e = new THREE.Mesh(eyeGeo, M.glow); e.position.set(s * .032, .15, { round: .13, box: .11 }[who.style] || .116); this.bones.head.add(e); } this.group.scale.setScalar(.95); this.speed = 1.1;
       if (who.svc === 'note') { const p = this.pad = new THREE.Group(), q = new THREE.Mesh(new THREE.BoxGeometry(.27, .012, .2), M.dark), s = new THREE.Mesh(new THREE.BoxGeometry(.25, .004, .18), M.glow); s.position.y = .008; p.add(q, s); p.position.set(0, 1.09, .36); p.rotation.x = .5; p.traverse(o => { o.castShadow = true; }); this.group.add(p); }
     }
-    const h = new THREE.Mesh(hit, noDraw); h.position.y = .9; h.userData.actor = this; this.group.add(h); this.hit = h; this.group.visible = false; this.on = false; this.floor = 0; this.ride = null; this.tap = 0; this.hail = 0; this.salute = 0; this.door = null; this.doorSide = 1; this.hold = false; this.shake3 = new THREE.Vector3();
+    const h = new THREE.Mesh(hit, noDraw); h.position.y = .9; h.userData.actor = this; this.group.add(h); this.hit = h; this.group.visible = false; this.on = false; this.floor = 0; this.ride = null; this.tap = 0; this.hail = 0; this.salute = 0; this.door = null; this.doorSide = 1; this.hold = false; this.say = 0; this.sayK = 0; this.heed = null; this.heedK = [0, 0]; this.point = null; this.shake3 = new THREE.Vector3();
   }
   get pos() { return this.group.position; }
   play(kind, fade = .35, rate = 1) { const l = CLIP[kind], n = l[this.var % l.length]; if (this.now !== n) { const a = this.av.mixer.clipAction(this.clips[n]); a.reset(); a.time = Math.random() * a.getClip().duration; a.play(); if (this.act_) this.act_.crossFadeTo(a, fade, false); this.act_ = a; this.now = n; } this.act_.timeScale = rate; }
@@ -127,12 +142,13 @@ export class Actor {
   }
   face(x, z) { this.look = Math.atan2(x - this.pos.x, z - this.pos.z); }
   update(dt, t) {
-    if (!this.on) return; if (this.ride) { if ((this.ride.t -= dt) > 0) return; this.setFloor(this.ride.to); } if (this.tap > 0) this.tap -= dt; if (this.hail > 0) this.hail -= dt; if (this.salute > 0) this.salute -= dt; const w = this.hold ? null : this.walk; let moving = 0; const rot = (a, k) => { let e = a - this.group.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); this.group.rotation.y += e * Math.min(1, dt * k); };
+    if (!this.on) return; if (this.ride) { if ((this.ride.t -= dt) > 0) return; this.setFloor(this.ride.to); } if (this.tap > 0) this.tap -= dt; if (this.hail > 0) this.hail -= dt; if (this.salute > 0) this.salute -= dt; if (this.say > 0) this.say -= dt; const w = this.hold ? null : this.walk; let moving = 0; const rot = (a, k) => { let e = a - this.group.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); this.group.rotation.y += e * Math.min(1, dt * k); };
     if (w) {
       let left = this.speed * dt; moving = 1; this.look = null;
       while (left > 0 && w.i < w.pts.length) { const q = w.pts[w.i], dx = q.x - this.pos.x, dz = q.z - this.pos.z, d = Math.hypot(dx, dz); if (d > .03) rot(Math.atan2(dx, dz), 8); if (d <= left) { this.pos.x = q.x; this.pos.z = q.z; left -= d; w.i++; if (q.ride != null) { this.ride = { to: q.ride, t: 1.4 + 1.1 * Math.abs(q.ride - this.floor) }; this.group.rotation.y = 0; return; } } else { this.pos.x += dx / d * left; this.pos.z += dz / d * left; left = 0; } }
       this.phase += this.speed * dt * 4.3; if (w.i >= w.pts.length) { this.walk = null; if (w.seat) { this.seat = w.seat; this.pose = w.s.pose; } w.done?.(); }
-    } else if (this.look != null) rot(this.look, 6); else if (this.seat) rot(seats[this.seat].ry, 7);
+    } else if (this.drive) { const v = Math.hypot(...this.drive); if (v > .08) { moving = 1; this.look = null; rot(Math.atan2(this.drive[0], this.drive[1]), 10); this.phase += v * dt * 4.3; } } // moved by hand, see camera.js
+    else if (this.look != null) rot(this.look, 6); else if (this.seat) rot(seats[this.seat].ry, 7);
     if (this.cart) { this.cart.position.y = moving ? Math.sin(t * 22) * .0015 : 0; const br = this.cart.userData.brush; if (br && (moving || this.busy)) br.rotation.y += dt * (this.busy ? 14 : 4); return; }
     if (this.av) return this.human(dt, t, moving);
     const P = POSES[moving ? 'stand' : this.pose] || POSES.stand, a = Math.min(1, dt * 6), k = this.k, b = this.bones; for (const n of ['hipY', 'hip', 'kn', 'ch', 'sh', 'el', 'hd']) k[n] += ((P[n] || 0) - k[n]) * a; this.gait += (moving - this.gait) * Math.min(1, dt * 7);
@@ -145,12 +161,22 @@ export class Actor {
     b.shL.rotation.set(aL, 0, .05); b.shR.rotation.set(aR, 0, -.05); const inn = this.pose === 'type' && !moving ? .3 : .06; b.elL.rotation.set(eL + tyL, 0, -inn); b.elR.rotation.set(eR + tyR, 0, inn); b.haL.rotation.x = tyL * 3; b.haR.rotation.x = tyR * 3; b.head.rotation.set(k.hd + id * Math.sin(t * .6 + o) * .03, id * Math.sin(t * .37 + o) * .22, 0);
   }
   human(dt, t, moving) {
-    const pose = moving ? 'walk' : this.gesture || this.pose; this.play(pose, .35, moving ? this.speed / (this.clips.walk_neutral_01.speed || 1.2) : 1); if (this.pr?.base) for (const [o, v] of this.pr.base) o.copy(v); this.av.mixer.update(dt); if (this.pr || pose === 'pray') this.pray(dt, t, pose === 'pray');
-    const b = this.av.bones, type = !moving && this.pose === 'type', eat = !moving && this.eating, carry = this.load > 0, sit = !moving && isSitting(this.pose), tap = !moving && this.tap > 0, door = !moving && this.door, salute = !moving && this.salute > 0, hail = !moving && this.hail > 0; this.reachK += ((type || eat || carry || tap || hail || door || salute ? 1 : 0) - this.reachK) * Math.min(1, dt * 5); if (this.reachK < .03) return;
+    const pose = moving ? 'walk' : this.gesture || this.pose; this.play(pose, .35, moving ? this.speed / (this.clips.walk_neutral_01.speed || 1.2) : 1); if (this.pr?.base) for (const [o, v] of this.pr.base) o.copy(v); if (this.under) { for (const [o, v] of this.under) o.copy(v); this.under = null; } this.av.mixer.update(dt); if (this.pr || pose === 'pray') this.pray(dt, t, pose === 'pray');
+    if (pose !== 'pray') this.speak(dt, t, moving); const b = this.av.bones, say = this.sayK > .5, point = !moving && this.point && this.say > 0, type = !moving && !say && this.pose === 'type', eat = !moving && this.eating, carry = this.load > 0, sit = !moving && isSitting(this.pose), tap = !moving && this.tap > 0, door = !moving && this.door, salute = !moving && this.salute > 0, hail = !moving && this.hail > 0; this.reachK += ((type || point || eat || carry || tap || hail || door || salute ? 1 : 0) - this.reachK) * Math.min(1, dt * 5); if (this.reachK < .03) return;
     this.group.updateMatrixWorld(true); const f = (this.group.rotation.y), sx = Math.cos(f), sz = -Math.sin(f), S = this.seat && seats[this.seat], kz = S && S.kz != null ? Math.abs(S.deskZ + S.kz - S.z) - .06 : .5, keep = this.reachK;
-    for (const s of door ? salute && this.doorSide > 0 ? [1, -1] : [this.doorSide] : (tap || eat || hail || salute) && !type && !carry ? [-1] : [1, -1]) { const n = s > 0 ? 'L' : 'R', up = b[`Bip01_${n}_UpperArm`], fo = b[`Bip01_${n}_Forearm`], ha = b[`Bip01_${n}_Hand`], u0 = up.quaternion.clone(), f0 = fo.quaternion.clone(); let T;
-      if (door && s === this.doorSide) T = this.group.worldToLocal(this.door.clone()).toArray(); else if (salute) T = [-.13, 1.6, .13]; else if (tap && s < 0) T = [-.1, 1.2, .5]; else if (hail && s < 0) T = [-.36 + Math.sin(t * 9) * .08, sit ? 1.36 : 1.8, .24]; else if (carry) T = [s * .2, 1.0, .36]; else if (eat) { const m = Math.max(0, Math.sin(t * 1.1 + this.o)) ** 2; T = [-.1 + m * .06, .82 + m * .42, .42 - m * .2]; } else T = [s * .13 + Math.sin(t * 1.9 + s + this.o) * .02, .8 + Math.sin(t * 13 + s * 2 + this.o) * .006, kz];
+    for (const s of door ? salute && this.doorSide > 0 ? [1, -1] : [this.doorSide] : point && !carry ? [this.group.worldToLocal(vd.copy(this.point)).x > 0 ? 1 : -1] : (tap || eat || hail || salute) && !type && !carry ? [-1] : [1, -1]) { const n = s > 0 ? 'L' : 'R', up = b[`Bip01_${n}_UpperArm`], fo = b[`Bip01_${n}_Forearm`], ha = b[`Bip01_${n}_Hand`], u0 = up.quaternion.clone(), f0 = fo.quaternion.clone(); let T;
+      if (door && s === this.doorSide) T = this.group.worldToLocal(this.door.clone()).toArray(); else if (salute) T = [-.13, 1.6, .13]; else if (tap && s < 0) T = [-.1, 1.2, .5]; else if (hail && s < 0) T = [-.36 + Math.sin(t * 9) * .08, sit ? 1.36 : 1.8, .24]; else if (point) { const q = this.group.worldToLocal(this.point.clone()).sub(new THREE.Vector3(s * .2, 1.38, 0)).normalize(); T = [s * .2 + q.x * .56, 1.38 + q.y * .5 + Math.sin(t * 1.7) * .03, q.z * .56]; } else if (carry) T = [s * .2, 1.0, .36]; else if (eat) { const m = Math.max(0, Math.sin(t * 1.1 + this.o)) ** 2; T = [-.1 + m * .06, .82 + m * .42, .42 - m * .2]; } else T = [s * .13 + Math.sin(t * 1.9 + s + this.o) * .02, .8 + Math.sin(t * 13 + s * 2 + this.o) * .006, kz];
       const p = this.group.localToWorld(new THREE.Vector3(...T)), pole = new THREE.Vector3(sx * s * .7, -1, sz * s * .7).add(new THREE.Vector3(-Math.sin(f) * .3, 0, -Math.cos(f) * .3)).normalize(); reach(up, fo, ha, p, pole); if (keep < .98) { up.quaternion.copy(u0.slerp(up.quaternion, keep)); fo.quaternion.copy(f0.slerp(fo.quaternion, keep)); } }
+  }
+  // Hands that explain, and a head that follows who is speaking.
+  speak(dt, t, moving) {
+    const sit = isSitting(this.pose), on = !moving && this.say > 0 && sit && !this.eating && !(this.load > 0) && !(this.hail > 0); this.sayK += ((on ? 1 : 0) - this.sayK) * Math.min(1, dt * 3.2); const K = this.sayK, b = this.av.bones, under = [], keep = o => under.push([o, o.clone()]);
+    let yaw = 0, up = 0; if (this.heed && !moving && !(this.hail > 0)) { const q = this.group.worldToLocal(vd.copy(this.heed)); yaw = Math.max(-1.05, Math.min(1.05, Math.atan2(q.x, q.z))); if (q.z < -.5) yaw *= .5; up = Math.max(-.35, Math.min(.3, Math.atan2((sit ? 1.18 : 1.6) - q.y, Math.hypot(q.x, q.z)))); }
+    const h = this.heedK, r = Math.min(1, dt * 3); h[0] += (yaw - h[0]) * r; h[1] += (up - h[1]) * r;
+    if (K > .02) { const c = this.clips[WORDS[this.var % 2]], u = (t + this.o * 3) % c.duration; for (const [n, i] of tracks(c)) { const o = b[n]; if (!o) continue; keep(o.quaternion); q1.fromArray(i.evaluate(u)).normalize(); o.quaternion.slerp(q1, n === 'Bip01_Head' ? K * .5 : K); } }
+    if (Math.abs(h[0]) + Math.abs(h[1]) > .01) { this.group.updateMatrixWorld(true); lat.set(1, 0, 0).applyQuaternion(this.group.quaternion); for (const [n, w] of [['Bip01_Neck', .4], ['Bip01_Head', .6]]) { keep(b[n].quaternion); tilt(b[n], YUP, h[0] * w); tilt(b[n], lat, h[1] * w); } }
+    if (K > .02) { this.group.updateMatrixWorld(true); const f = this.group.rotation.y; for (const s of [1, -1]) { const n = s > 0 ? 'L' : 'R', up = b[`Bip01_${n}_UpperArm`], fo = b[`Bip01_${n}_Forearm`], ha = b[`Bip01_${n}_Hand`], q = this.group.worldToLocal(ha.getWorldPosition(new THREE.Vector3())), low = .87 - q.y; if (low > 0 && q.z > .12) { q.y += low * K; q.z = Math.max(q.z, .26); reach(up, fo, ha, this.group.localToWorld(q), vc.clone().set(Math.cos(f) * s * .7 - Math.sin(f) * .3, -1, -Math.sin(f) * s * .7 - Math.cos(f) * .3).normalize()); } } } // never through the table
+    this.under = under.length ? under : null;
   }
   // Standing, bowing, prostrating and sitting, drawn over the calm standing motion.
   pray(dt, t, on) {

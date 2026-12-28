@@ -25,6 +25,12 @@ export class Visitors {
   of(v) { return this.run[v.id] || {}; }
   step(v) { const q = this.of(v); return v.off ? 'off' : q.out != null ? 'gone' : q.done != null ? 'bye' : q.meet != null ? 'meet' : q.lounge != null ? 'lounge' : q.in != null ? 'desk' : v.date < this.sim.date || v.date === this.sim.date && this.sim.min >= this.sim.org.close ? 'none' : 'soon'; }
   hostOf(v) { return this.of(v).host || v.host; }
+  /* the pass from the kiosk: a code, a yes or no to the photo, and only the rooms the visit needs */
+  get ask() { return !!this.sim.fac.d.askHost; } // on: somebody has to say yes for every visitor; off: the host does it at once
+  code(id) { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; let s = ''; for (let i = 0; i < 6; i++) { s += '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[h & 31]; h = Math.imul(h ^ h >>> 7, 2654435761) >>> 0; } return 'NG-' + s; }
+  passOf(v) { const s = this.sim, q = this.of(v), st = this.step(v), id = this.hostOf(v), own = id === 'ceo' ? 'ceo' : s.dev.rooms.find(r => r.seats.includes(s.person(id)?.seat))?.id; return { code: this.code(v.id), photo: v.photo ?? seeded('photo' + v.id)() < .7, rooms: [...new Set(['recep', 'lounge', own].filter(Boolean))], state: v.ok === false ? 'no' : ['gone', 'bye', 'off', 'none'].includes(st) ? 'over' : q.in == null ? 'soon' : this.ask && v.ok !== true ? 'wait' : 'ok' }; }
+  approve(id, ok = true) { const v = this.get(id); if (!v || ['gone', 'bye', 'off', 'none'].includes(this.step(v))) return null; const n = { ...v, ok }; if (!ok && ['desk', 'lounge', 'meet'].includes(this.step(v))) { n.end = Math.floor(this.sim.min); this.run[id].done = n.end; } this.save(n); if (this.run[id]) this.run[id].pass = Math.floor(this.sim.min); this.sim.emit('pass', { v: n, ok }); if (n.end != null) this.sim.emit('visit', { v: n, step: 'bye' }); return n; }
+  get waiting() { return this.ask ? this.list().filter(v => ['desk', 'lounge'].includes(this.step(v)) && v.ok == null) : []; }
   hostName(id) { return id === 'ceo' ? this.sim.org.boss.name : this.sim.person(id)?.name || '?'; }
   get inside() { return this.list().filter(v => ['desk', 'lounge', 'meet', 'bye'].includes(this.step(v))); }
   free(id, m, me) { const s = this.sim; if (this.list().some(v => v.id !== me && this.step(v) === 'meet' && this.hostOf(v) === id)) return false; return id === 'ceo' ? m >= s.org.open + 4 && !s.meets.some(q => m >= q[0] - 3 && m < q[1] && q[2].includes('ceo')) : ['work', 'idle'].includes(s.act[id]) && !s.meets.some(q => m >= q[0] - 3 && m < q[1] && q[2].includes(id)); }
@@ -35,9 +41,10 @@ export class Visitors {
       if (q.in == null) { if (m >= v.at && m >= o.open && m < o.close) set(v, 'in'); continue; }
       if (q.done != null) { if (m >= q.done + 2) set(v, 'out'); continue; }
       if ((v.end != null && m >= v.end) || m >= o.close) { set(v, 'done'); continue; }
-      if (q.lounge == null) { if (m >= q.in + 2) set(v, 'lounge'); continue; }
+      if (q.pass == null && m >= q.in + 1 && !(this.ask && v.ok == null)) { q.pass = m; if (live) s.emit('pass', { v, ok: true }); }
+      if (q.lounge == null) { if (m >= q.in + 3) set(v, 'lounge'); continue; }
       if (q.meet == null) {
-        if (m < q.lounge + 4) continue; if (this.free(v.host, m, v.id)) { q.host = v.host; set(v, 'meet'); continue; }
+        if (m < q.lounge + 4) continue; if (this.ask && v.ok == null) { if (m >= q.lounge + 20) { q.miss = true; set(v, 'done'); } continue; } if (this.free(v.host, m, v.id)) { q.host = v.host; set(v, 'meet'); continue; }
         // The host is not in the office today, or busy for long: somebody of the same team helps.
         const h = s.person(v.host), away = v.host !== 'ceo' && (!h || (s.act[v.host] || 'off') === 'off'); if (!away && m < q.lounge + 25) continue;
         const p = s.staff.find(p => p.kind === 'human' && !p.svc && p.dept === (h?.dept || 'admin') && this.free(p.id, m, v.id)); if (p) { q.host = p.id; set(v, 'meet'); } else if (m >= q.lounge + 35) { q.miss = true; set(v, 'done'); } continue;
@@ -47,10 +54,10 @@ export class Visitors {
     }
   }
   save(v) { const { demo, ...o } = v; this.saved[v.id] = v; this.sim.put('visitors/' + v.id, structuredClone(demo ? { ...o, demo } : o)); this.sim.emit('tick', true); }
-  add({ name, company, why, host, date, at, len, note, sex }) {
+  add({ name, company, why, host, date, at, len, note, sex, photo, ok }) {
     const s = this.sim, now = Math.floor(s.min), id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n = [...id].reduce((a, c) => a + c.charCodeAt(0), 0), l = sex === 'f' ? F : M; date ||= s.date; if (!name?.trim()) throw Object.assign(Error('name'), { code: 'vName' });
     if (isOff(date, s.org.hours) || date < s.date || (date === s.date && (now >= s.org.close - 10 || (at != null && at < now)))) throw Object.assign(Error('time'), { code: 'vTime' });
-    const v = { id, date, name: name.trim().slice(0, 60), company: (company || '').trim().slice(0, 60), why: WHY[why] ? why : 'meet', host: host || 'ceo', at: Math.max(at ?? now, s.org.open), len: Math.max(3, Math.min(180, Math.round(len) || 20)), look: l[n % l.length], made: Date.now(), ...(note ? { note: note.slice(0, 300) } : {}) };
+    const v = { id, date, name: name.trim().slice(0, 60), company: (company || '').trim().slice(0, 60), why: WHY[why] ? why : 'meet', host: host || 'ceo', at: Math.max(at ?? now, s.org.open), len: Math.max(3, Math.min(180, Math.round(len) || 20)), look: l[n % l.length], made: Date.now(), ...(note ? { note: note.slice(0, 300) } : {}), ...(photo == null ? {} : { photo: !!photo }), ...(ok == null ? {} : { ok: !!ok }) };
     this.save(v); return v;
   }
   // Ends a running visit: the visitor says goodbye and leaves.

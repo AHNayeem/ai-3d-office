@@ -20,7 +20,7 @@ import { ARRIVE, BYE, TALK } from './guesttalk.js';
 import { buildWorld, buildSky } from './world.js';
 import { sunTimes } from './sky.js';
 import { loadClips, loadLook, faceMap, dress } from './avatars.js';
-import { wrap } from './robe.js';
+import { Near } from './face.js';
 import { KIOSK } from './kiosk3d.js';
 import { Actor, cupMesh, plateMesh, isSitting } from './people.js';
 import { TALKS, GROUP } from './chatter.js';
@@ -185,7 +185,7 @@ export class View {
   target(s, act) {
     if (act === 'meet' && s.svc !== 'note') { const m = this.sim.meets.find(q => this.min >= q[0] - 1 && this.min < q[1] + 1 && q[2].includes(s.id))?.[3], n = m && this.sim.hr.seat(m, s.id); return seats[n] ? n : s.seat; }
     if (s.svc === 'note') { const m = act === 'meet' && this.sim.meets.find(q => this.min >= q[0] - 1 && this.min < q[1] + 1)?.[3], n = m && m.room !== 'meet' ? m.room + '-note' : 'note'; return seats[n] ? n : 'note'; }
-    if (act === 'pray') { const n = 'mat' + this.sim.plans[s.id]?.mat; return seats[n] ? n : s.seat; }
+   
     if (act === 'break') { const l = this.lunch ||= {}; if (l[s.id] == null) { const used = new Set(Object.values(l)); let k = 0; while (used.has(k)) k++; l[s.id] = k; } const k = l[s.id], out = this.wx?.rain > .2 ? [] : [0, 1, 2, 3, 4, 5].map(i => 'ver' + i), l2 = []; for (let i = 0, c = 0; c < 16; i++) l2.push(i % 3 === 1 && out.length ? out.shift() : 'cafe' + c++); l2.push('sofa0', 'sofa1', 'sofa2', 'sofa3', 'lib0', 'lib1'); return l2.filter(q => seats[q])[k] || s.seat; }
     if (s.svc === 'host' && act === 'work') return this.sim.staff.find(p => p.svc === 'desk' && !['work', 'meet'].includes(this.sim.act[p.id]) && this.min >= this.org.open - 5 && this.min < this.org.close + 20 && seats[p.seat])?.seat || s.seat;
     if (act === 'idle') return s.dock; return s.seat;
@@ -365,7 +365,7 @@ export class View {
   // They stay where they are and turn to you; the label above the head is drawn by main.js.
   hi(id) {
     const a = this.actors.get(id), wk = this.walk.on; if (!a?.on || a.lead || a.ride || (wk && a.floor !== this.walk.f)) return false; this.bye(); this.watching = null; const g = this.greet = { a, t: 0, st: 'hi', look: a.look };
-    if (a.act === 'pray') { g.st = 'stay'; this.chase(id); return true; } if (!(a.cart && a.busy > 0)) a.hold = true; if (!a.cart) a.hail = 3.4;
+    if (!(a.cart && a.busy > 0)) a.hold = true; if (!a.cart) a.hail = 3.4;
     const C = this.cam.position, sit = isSitting(a.pose) && !a.walk, S = sit && seats[a.seat], ry = S ? S.ry : a.group.rotation.y, low = a.who.body === 'clean', y = a.pos.y + (low ? .35 : sit ? 1.15 : 1.45);
     if (wk) { this.walk.look(a.pos.x, y, a.pos.z); if (!sit && !a.cart) a.face(this.walk.x, this.walk.z); return true; }
     this.face(a); const to = Math.atan2(C.x - a.pos.x, C.z - a.pos.z); let f = ry; if (!sit && !a.cart) { f = to; a.look = to; } else { const d = Math.atan2(Math.sin(to - ry), Math.cos(to - ry)); f = ry + Math.max(-.6, Math.min(.6, d)); }
@@ -472,7 +472,7 @@ export class View {
   }
 
   frame(dt, t, pace, min) {
-    for (const a of this.actors.values()) { if (a.av && a.on && sex(a.lookId) === 'f') wrap(a.av, this.looks[a.lookId], a.act === 'pray' || (a.av.robe && a.walk), Math.floor(a.o * 100)); a.update(dt * pace, t); } // women put the prayer clothes on as they leave the desk and take them off when they are back
+    for (const a of this.actors.values()) { a.update(dt * pace, t); } if (!this.near) this.near = new Near(this.r); this.near.tick(dt, this.cam.position, this.actors.values(), this.quality === 'low' || this.px < 1 ? 0 : innerWidth < 760 ? 1 : 4);
     for (const a of this.walkers) { a.pos.x += a.dir * a.speed * dt; if (Math.abs(a.pos.x - CX) > 58) a.pos.x = CX - a.dir * 57; a.group.rotation.y = a.dir * Math.PI / 2; a.play('walk'); a.av.mixer.update(dt); } this.world.update(dt, t); if (this.lead) this.leadStep(dt); if (pace) this.life(dt * pace); this.slide(dt || .016);
     const f = this.fly, wk = this.walk; if (wk.on) wk.update(dt); else if (this.cine) this.cineStep(dt); else if (this.tour) ; else if (f) { f.k = Math.min(1, f.k + dt / (f.T || 1.5)); const e = f.k < .5 ? 4 * f.k ** 3 : 1 - (-2 * f.k + 2) ** 3 / 2; this.cam.position.lerpVectors(f.p0, f.p, e); this.ctl.target.lerpVectors(f.t0, f.t, e); if (f.k >= 1) this.fly = null; }
     else if (this.lead) this.leadCam(dt); else if (this.follow) { const g = this.follow.pos, q = this.ctl.target; if (this.follow.floor !== this.floor) { this.follow = null; this.ctl.update(); } const k = Math.min(1, dt * 5), dx = (g.x - q.x) * k, dz = (g.z - q.z) * k; q.x += dx; q.z += dz; this.cam.position.x += dx; this.cam.position.z += dz; }

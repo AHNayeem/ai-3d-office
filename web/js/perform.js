@@ -14,7 +14,7 @@ export const PERFORM = {
   },
   // kind: task, say, mail, phone, fix, wave, stand, walk, back, verandah. Gives true when the person moves.
   perform(id, kind, o = {}) {
-    const a = this.actors.get(id); if (!a?.on || a.cart) return false; if (!this.ready(id)) { if (!a.walk && !a.lead && a.act !== 'pray') { a.hail = 2.2; return true; } return false; }
+    const a = this.actors.get(id); if (!a?.on || a.cart) return false; if (!this.ready(id)) { if (!a.walk && !a.lead) { a.hail = 2.2; return true; } return false; }
     if (this.greet?.a === a) this.bye(); for (const g of this.talks) if (g.l.includes(a)) g.t = g.i = 1e9; a.hold = false; a.slack = false; a.eating = false; if (a.act === 'meet') a.backTo ||= a.seat; a.wait = 0; a.then = null; a.visit = MINE; a.look = null; const turn = a.turnNo = (a.turnNo || 0) + 1, mine = () => a.visit === MINE && a.turnNo === turn, S = a.seat && seats[a.seat];
     const go = (p, fn) => a.go(p, () => { if (mine()) fn(); }), after = (s, fn) => this.later(a, s, () => { if (mine()) fn(); }), pose = p => { a.pose = p; }, home = () => { a.pose = 'stand'; a.out2 = false; this.home2(a); };
     const talk = (s, fn) => { pose('talk'); a.say = s; after(s, fn); }, hail = fn => { pose('stand'); a.hail = 1.5; after(1.6, fn); }, phone = (s, fn) => { pose(a.av ? 'phone' : 'stand'); after(s, fn); };
@@ -35,7 +35,7 @@ export const PERFORM = {
     up(() => hail(() => talk(2.2, () => { if (!P || P[0] > 26 || a.who.svc) return home(); go({ x: P[1][0], z: P[1][1], exact: 1, f: 0 }, () => { a.face(P[1][2], P[1][3]); a.tap = 1.8; after(2.2, home); }); }))); return true;
   },
   // An announcement: everybody on this floor looks up and raises a hand, the reception says it aloud.
-  hear() { let n = 0; for (const a of this.actors.values()) if (a.on && !a.cart && !a.who.guest && !a.who.quiet && !a.walk && a.act !== 'pray' && a.act !== 'off') setTimeout(() => { if (a.on && !a.walk) a.hail = 2; }, 1500 + n++ % 12 * 140); const r = [...this.actors.values()].find(a => a.on && a.who.svc === 'desk' && this.ready(a.who.id)); if (r) this.perform(r.who.id, 'say', { sec: 6 }); return r?.who.id || null; },
+  hear() { let n = 0; for (const a of this.actors.values()) if (a.on && !a.cart && !a.who.guest && !a.who.quiet && !a.walk && a.act !== 'off') setTimeout(() => { if (a.on && !a.walk) a.hail = 2; }, 1500 + n++ % 12 * 140); const r = [...this.actors.values()].find(a => a.on && a.who.svc === 'desk' && this.ready(a.who.id)); if (r) this.perform(r.who.id, 'say', { sec: 6 }); return r?.who.id || null; },
   // The one who welcomes people walks along with a visitor to the lounge.
   escort(g) { const h = [...this.actors.values()].find(a => a.seat === 'recepB' && !a.walk && a.who.svc === 'desk' && this.ready(a.who.id)); if (h) this.perform(h.who.id, 'guide', { guest: g }); },
   // The two at the reception sit and work. The one at the right gets up for whoever comes, the other goes on working and takes over during breaks. The chair rolls back for that. The chair rolls back for that.

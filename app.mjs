@@ -29637,7 +29637,7 @@ var init_ThreadState = __esm({
         const isDisabled = stop_reason === "pause_turn" && (stop_details != null || fields.resumption);
         if (token2 === void 0 && !isDisabled)
           return overrides;
-        const hasOnlyReplyID = container && [container.id, { id: container.id }].some((bare) => JSON.stringify(bare) === JSON.stringify(__classPrivateFieldGet(this, _ThreadState_fields, "f").container));
+        const hasOnlyReplyID = container && [container.id, { id: container.id }].some((bare2) => JSON.stringify(bare2) === JSON.stringify(__classPrivateFieldGet(this, _ThreadState_fields, "f").container));
         const isUpdated = (field) => !__classPrivateFieldGet(this, _ThreadState_turn, "f") && !(field === "container" && hasOnlyReplyID) && (__classPrivateFieldGet(this, _ThreadState_updatedAtTurn, "f").get(field) ?? 0) >= last.turnNumber;
         const resumed = {
           ...Object.fromEntries(Object.entries(last.sentWith).filter(([field]) => !isUpdated(field))),
@@ -96913,45 +96913,6 @@ var jobOf = (s) => s.job || (s.svc ? s.kind === "robot" ? HOME[s.id] || "" : "" 
 var jobWords = (s) => JOBS[s.job]?.words || [];
 var jobTasks = (s) => JOBS[s.job]?.tasks || (s.job === "own" && s.duty ? [[s.duty, s.dutyBn || s.duty], [`Check and improve: ${s.duty}`, `\u09AF\u09BE\u099A\u09BE\u0987 \u0993 \u0986\u09B0\u0993 \u09AD\u09BE\u09B2\u09CB \u0995\u09B0\u09BE: ${s.dutyBn || s.duty}`], [`Short report: ${s.duty}`, `\u09B8\u0982\u0995\u09CD\u09B7\u09BF\u09AA\u09CD\u09A4 \u09B0\u09BF\u09AA\u09CB\u09B0\u09CD\u099F: ${s.dutyBn || s.duty}`]].map((l) => l.map((t) => t.slice(0, 140))) : []);
 
-// web/js/sky.js
-var LAT = 23.81;
-var LON = 90.41;
-var ZONE = 6;
-var R = Math.PI / 180;
-var sin = (d) => Math.sin(d * R);
-var cos = (d) => Math.cos(d * R);
-var memo2 = /* @__PURE__ */ new Map();
-function sunTimes(date6) {
-  if (memo2.has(date6)) return memo2.get(date6);
-  const D2 = Date.parse(date6 + "T06:00Z") / 864e5 - 10957.5, g = 357.529 + 0.98560028 * D2, q = 280.459 + 0.98564736 * D2, L = q + 1.915 * sin(g) + 0.02 * sin(2 * g), e = 23.439 - 36e-8 * D2, dec = Math.asin(sin(e) * sin(L)) / R;
-  let ra = Math.atan2(cos(e) * sin(L), cos(L)) / R / 15;
-  const eq2 = ((q / 15 - ra) % 24 + 36) % 24 - 12;
-  const noon = 12 + ZONE - LON / 15 - eq2, hour = (alt) => Math.acos((sin(alt) - sin(LAT) * sin(dec)) / (cos(LAT) * cos(dec))) / R / 15, half = hour(-0.833), asr = hour(Math.atan(1 / (2 + Math.tan(Math.abs(LAT - dec) * R))) / R), m = (h) => Math.round(h * 60);
-  const o = { rise: m(noon - half), noon: m(noon), set: m(noon + half), asr: m(noon + asr) };
-  memo2.set(date6, o);
-  return o;
-}
-function sunAt(date6, min) {
-  const D2 = Date.parse(date6 + "T00:00Z") / 864e5 - 10957.5 + (min / 60 - ZONE) / 24, g = 357.529 + 0.98560028 * D2, L = 280.459 + 0.98564736 * D2 + 1.915 * sin(g) + 0.02 * sin(2 * g), dec = Math.asin(sin(23.439) * sin(L)) / R, H = (min - sunTimes(date6).noon) / 4, alt = Math.asin(sin(LAT) * sin(dec) + cos(LAT) * cos(dec) * cos(H)) / R;
-  return { alt, az: 180 + Math.atan2(sin(H), cos(H) * sin(LAT) - Math.tan(dec * R) * cos(LAT)) / R };
-}
-var PRAYER = 7;
-var PRAYERS = ["zuhr", "asr", "maghrib"];
-var begins = (date6, id2) => {
-  const s = sunTimes(date6);
-  return id2 === "zuhr" ? s.noon + 1 : id2 === "asr" ? s.asr : s.set + 1;
-};
-function prayers(date6, h) {
-  const p = h.prayer;
-  if (!p) return [];
-  return PRAYERS.map((id2) => {
-    const v = p[id2] ?? "auto", from = begins(date6, id2);
-    if (v === "off") return null;
-    const start = v === "auto" ? Math.ceil((from + { zuhr: 40, asr: 40, maghrib: 5 }[id2]) / 5) * 5 : v;
-    return { id: id2, from, start, end: start + PRAYER };
-  }).filter((q) => q && q.start >= h.open && q.end <= h.close);
-}
-
 // web/js/data.js
 var PRI = { high: 3, normal: 2, low: 1 };
 var demoSource = {
@@ -96960,7 +96921,7 @@ var demoSource = {
   // goes out with every report, so that another app never takes these people for real ones
   zone: "Asia/Dhaka",
   // the office clock always shows the real time here
-  hours: { open: 540, close: 1080, lunch: 780, grace: 15, off: [5, 6], prayer: { zuhr: "auto", asr: "auto", maghrib: "auto" } },
+  hours: { open: 540, close: 1080, lunch: 780, grace: 15, off: [5, 6] },
   // off = weekly holidays, 0 is Sunday
   payRules: { casual: 10, sick: 14, earned: 15, late: 3, ot: 2 },
   // sample rules: leave days a year, late days that cost one day, overtime rate
@@ -96982,40 +96943,40 @@ var demoSource = {
     { id: "robots", en: "Robots", bn: "\u09B0\u09CB\u09AC\u099F", floor: "g", fixed: true }
   ],
   staff: [
-    { id: "h1", duty: "Runs the client projects, keeps the schedule and reports to the CEO", dutyBn: "\u0995\u09CD\u09B2\u09BE\u09AF\u09BC\u09C7\u09A8\u09CD\u099F\u09C7\u09B0 \u09AA\u09CD\u09B0\u099C\u09C7\u0995\u09CD\u099F \u099A\u09BE\u09B2\u09BE\u09A8\u09CB, \u09B8\u09AE\u09AF\u09BC\u09B8\u09C2\u099A\u09BF \u09A0\u09BF\u0995 \u09B0\u09BE\u0996\u09BE \u0993 \u09B8\u09BF\u0987\u0993-\u0995\u09C7 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB", pay: 95e3, faith: "islam", dept: "dev", kind: "human", name: "Joshua Morrison", role: "Project manager", roleBn: "\u09AA\u09CD\u09B0\u099C\u09C7\u0995\u09CD\u099F \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Business_Male_05", seat: "dev3", skills: "plan project client meeting schedule proposal" },
-    { id: "h3", duty: "Builds and maintains the websites and APIs", dutyBn: "\u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u0993 \u098F\u09AA\u09BF\u0986\u0987 \u09A4\u09C8\u09B0\u09BF \u0993 \u09A6\u09C7\u0996\u09BE\u09B6\u09CB\u09A8\u09BE", pay: 85e3, faith: "islam", dept: "dev", kind: "human", name: "Lucas Bergeron", role: "Senior software engineer", roleBn: "\u09B8\u09BF\u09A8\u09BF\u09AF\u09BC\u09B0 \u09B8\u09AB\u099F\u0993\u09AF\u09BC\u09CD\u09AF\u09BE\u09B0 \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_10", seat: "dev0", skills: "code software website api develop" },
-    { id: "h9", duty: "Builds the Android and iOS apps", dutyBn: "\u0985\u09CD\u09AF\u09BE\u09A8\u09CD\u09A1\u09CD\u09B0\u09AF\u09BC\u09C7\u09A1 \u0993 \u0986\u0987\u0993\u098F\u09B8 \u0985\u09CD\u09AF\u09BE\u09AA \u09A4\u09C8\u09B0\u09BF", pay: 6e4, faith: "islam", dept: "dev", kind: "human", name: "Ryan Campbell", role: "Mobile app developer", roleBn: "\u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u0985\u09CD\u09AF\u09BE\u09AA \u09A1\u09C7\u09AD\u09C7\u09B2\u09AA\u09BE\u09B0", look: "Male_Adult_06", seat: "dev4", skills: "mobile android ios app" },
-    { id: "h10", duty: "Looks after the database, servers and payment gateway", dutyBn: "\u09A1\u09C7\u099F\u09BE\u09AC\u09C7\u09B8, \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u0993 \u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u0997\u09C7\u099F\u0993\u09AF\u09BC\u09C7 \u09A6\u09C7\u0996\u09BE", pay: 7e4, faith: "islam", dept: "dev", kind: "human", name: "Adam Fraser", role: "Backend engineer", roleBn: "\u09AC\u09CD\u09AF\u09BE\u0995\u098F\u09A8\u09CD\u09A1 \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_07", seat: "dev7", skills: "backend database payment gateway" },
-    { id: "h11", duty: "Tests every release and reports the bugs", dutyBn: "\u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09B0\u09BF\u09B2\u09BF\u099C \u099F\u09C7\u09B8\u09CD\u099F \u0995\u09B0\u09BE \u0993 \u09AC\u09BE\u0997 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB", pay: 45e3, faith: "islam", dept: "dev", kind: "human", name: "Megan Sinclair", role: "QA engineer", roleBn: "\u0995\u09BF\u0989\u098F \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Female_Adult_05", seat: "dev5", skills: "test qa bug quality" },
-    { id: "h2", duty: "Designs the apps, websites and brand material", dutyBn: "\u0985\u09CD\u09AF\u09BE\u09AA, \u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u0993 \u09AC\u09CD\u09B0\u09CD\u09AF\u09BE\u09A8\u09CD\u09A1\u09C7\u09B0 \u09A1\u09BF\u099C\u09BE\u0987\u09A8", pay: 5e4, faith: "islam", dept: "dev", kind: "human", name: "Amelie Girard", role: "UI designer", roleBn: "\u0987\u0989\u0986\u0987 \u09A1\u09BF\u099C\u09BE\u0987\u09A8\u09BE\u09B0", look: "Business_Female_01", seat: "dev1", skills: "design ui logo banner figma poster brand" },
-    { id: "h12", duty: "Plans the budget and handles tax and the bank", dutyBn: "\u09AC\u09BE\u099C\u09C7\u099F \u09AA\u09B0\u09BF\u0995\u09B2\u09CD\u09AA\u09A8\u09BE, \u099F\u09CD\u09AF\u09BE\u0995\u09CD\u09B8 \u0993 \u09AC\u09CD\u09AF\u09BE\u0982\u0995\u09C7\u09B0 \u0995\u09BE\u099C", pay: 9e4, faith: "islam", dept: "fin", kind: "human", name: "Edward MacKenzie", role: "Finance manager", roleBn: "\u09AB\u09BE\u0987\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8 \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Business_Male_03", seat: "fin1", skills: "budget finance tax audit bank" },
-    { id: "h4", duty: "Keeps the accounts, invoices and salary sheet", dutyBn: "\u09B9\u09BF\u09B8\u09BE\u09AC, \u0987\u09A8\u09AD\u09AF\u09BC\u09C7\u09B8 \u0993 \u09AC\u09C7\u09A4\u09A8 \u09B6\u09BF\u099F \u09B0\u09BE\u0996\u09BE", pay: 42e3, faith: "islam", dept: "acc", kind: "human", name: "Sarah Bennett", role: "Accountant", roleBn: "\u09B9\u09BF\u09B8\u09BE\u09AC\u09B0\u0995\u09CD\u09B7\u0995", look: "Female_Adult_01", skills: "account invoice salary bill payment" },
-    { id: "h5", duty: "Finds new clients and follows up the deals", dutyBn: "\u09A8\u09A4\u09C1\u09A8 \u0995\u09CD\u09B2\u09BE\u09AF\u09BC\u09C7\u09A8\u09CD\u099F \u0996\u09CB\u0981\u099C\u09BE \u0993 \u09A1\u09BF\u09B2 \u09AB\u09B2\u09CB-\u0986\u09AA", pay: 35e3, faith: "islam", dept: "sales", kind: "human", name: "Jacob Murray", role: "Sales executive", roleBn: "\u09B8\u09C7\u09B2\u09B8 \u098F\u0995\u09CD\u09B8\u09BF\u0995\u09BF\u0989\u099F\u09BF\u09AD", look: "Business_Male_06", seat: "desk0", skills: "sales call lead deal quotation" },
-    { id: "h8", duty: "Leads the campaigns and social media", dutyBn: "\u0995\u09CD\u09AF\u09BE\u09AE\u09CD\u09AA\u09C7\u0987\u09A8 \u0993 \u09B8\u09CB\u09B6\u09CD\u09AF\u09BE\u09B2 \u09AE\u09BF\u09A1\u09BF\u09AF\u09BC\u09BE \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 65e3, faith: "islam", dept: "mkt", kind: "human", name: "Madison Bouchard", role: "Marketing lead", roleBn: "\u09AE\u09BE\u09B0\u09CD\u0995\u09C7\u099F\u09BF\u0982 \u09B2\u09BF\u09A1", look: "Female_Adult_11", skills: "marketing campaign facebook social ads event" },
-    { id: "h13", duty: "Builds partnerships and prepares tenders", dutyBn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09A8\u09BE\u09B0\u09B6\u09BF\u09AA \u0997\u09A1\u09BC\u09BE \u0993 \u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u09A4\u09C8\u09B0\u09BF", pay: 48e3, faith: "hindu", dept: "sales", kind: "human", name: "Nathan Doyle", role: "Business development", roleBn: "\u09AC\u09BF\u099C\u09A8\u09C7\u09B8 \u09A1\u09C7\u09AD\u09C7\u09B2\u09AA\u09AE\u09C7\u09A8\u09CD\u099F", look: "Male_Adult_20", seat: "desk4", skills: "partner tender contract business" },
-    { id: "h6", duty: "Handles hiring, leave and staff matters", dutyBn: "\u09A8\u09BF\u09AF\u09BC\u09CB\u0997, \u099B\u09C1\u099F\u09BF \u0993 \u0995\u09B0\u09CD\u09AE\u09C0\u09A6\u09C7\u09B0 \u09AC\u09BF\u09B7\u09AF\u09BC \u09A6\u09C7\u0996\u09BE", pay: 45e3, faith: "islam", dept: "admin", kind: "human", name: "Hannah Sutherland", role: "HR officer", roleBn: "\u098F\u0987\u099A\u0986\u09B0 \u0985\u09AB\u09BF\u09B8\u09BE\u09B0", look: "Business_Female_04", seat: "hr0", skills: "hr hiring leave interview policy training" },
-    { id: "h7", duty: "Keeps the network, computers and backups running", dutyBn: "\u09A8\u09C7\u099F\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u0995, \u0995\u09AE\u09CD\u09AA\u09BF\u0989\u099F\u09BE\u09B0 \u0993 \u09AC\u09CD\u09AF\u09BE\u0995\u0986\u09AA \u099A\u09BE\u09B2\u09C1 \u09B0\u09BE\u0996\u09BE", pay: 52e3, faith: "islam", dept: "admin", kind: "human", name: "Julian Fortin", role: "IT engineer", roleBn: "\u0986\u0987\u099F\u09BF \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_16", seat: "it0", skills: "server network backup security it computer" },
-    { id: "h14", duty: "Runs every purchase from the request to the handing over", dutyBn: "\u09B0\u09BF\u0995\u09CB\u09AF\u09BC\u09C7\u09B8\u09CD\u099F \u09A5\u09C7\u0995\u09C7 \u09AC\u09C1\u099D\u09BF\u09AF\u09BC\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09AA\u09B0\u09CD\u09AF\u09A8\u09CD\u09A4 \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u0995\u09C7\u09A8\u09BE\u0995\u09BE\u099F\u09BE \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 48e3, faith: "islam", dept: "cpd", kind: "human", name: "Derek Hughes", role: "Senior procurement officer", roleBn: "\u09B8\u09BF\u09A8\u09BF\u09AF\u09BC\u09B0 \u0995\u09CD\u09B0\u09AF\u09BC \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Male_Adult_11", skills: "purchase buy procurement order supplier vendor" },
-    { id: "h15", duty: "Collects quotations and compares the suppliers", dutyBn: "\u0995\u09CB\u099F\u09C7\u09B6\u09A8 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE \u0993 \u09B8\u09BE\u09AA\u09CD\u09B2\u09BE\u09AF\u09BC\u09BE\u09B0\u09A6\u09C7\u09B0 \u09A4\u09C1\u09B2\u09A8\u09BE \u0995\u09B0\u09BE", pay: 38e3, faith: "islam", dept: "cpd", kind: "human", name: "Natalie Pelletier", role: "Quotation and supplier officer", roleBn: "\u0995\u09CB\u099F\u09C7\u09B6\u09A8 \u0993 \u09B8\u09BE\u09AA\u09CD\u09B2\u09BE\u09AF\u09BC\u09BE\u09B0 \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Female_Adult_14", skills: "quotation price compare supplier" },
-    { id: "h16", duty: "Receives the goods, checks them and hands them over", dutyBn: "\u09AE\u09BE\u09B2 \u09AC\u09C1\u099D\u09C7 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE, \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09BE \u0993 \u09AC\u09C1\u099D\u09BF\u09AF\u09BC\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 3e4, faith: "hindu", dept: "cpd", kind: "human", name: "Tyler Boudreau", role: "Store and receiving officer", roleBn: "\u09B8\u09CD\u099F\u09CB\u09B0 \u0993 \u09AE\u09BE\u09B2 \u0997\u09CD\u09B0\u09B9\u09A3 \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Male_Adult_12", skills: "store receive delivery goods furniture" },
-    { id: "h17", duty: "Finds the tenders that fit, decides with the CEO which ones to bid for and leads every bid", dutyBn: "\u0989\u09AA\u09AF\u09C1\u0995\u09CD\u09A4 \u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u0996\u09CB\u0981\u099C\u09BE, \u0995\u09CB\u09A8\u099F\u09BE\u09AF\u09BC \u0985\u0982\u09B6 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE \u09B9\u09AC\u09C7 \u09B8\u09BF\u0987\u0993-\u09B0 \u09B8\u09BE\u09A5\u09C7 \u09A0\u09BF\u0995 \u0995\u09B0\u09BE \u0993 \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09AC\u09BF\u09A1 \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 62e3, faith: "islam", dept: "tender", kind: "human", name: "Gregory Fletcher", role: "Tender manager", roleBn: "\u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Male_Adult_08", skills: "tender bid proposal submission rfp" },
-    { id: "h18", duty: "Collects the documents and writes the technical proposal", dutyBn: "\u0995\u09BE\u0997\u099C\u09AA\u09A4\u09CD\u09B0 \u099C\u09CB\u0997\u09BE\u09A1\u09BC \u0995\u09B0\u09BE \u0993 \u099F\u09C7\u0995\u09A8\u09BF\u0995\u09CD\u09AF\u09BE\u09B2 \u09AA\u09CD\u09B0\u09AA\u09CB\u099C\u09BE\u09B2 \u09B2\u09C7\u0996\u09BE", pay: 42e3, faith: "islam", dept: "tender", kind: "human", name: "Audrey Lavoie", role: "Bid writer", roleBn: "\u09AC\u09BF\u09A1 \u09B0\u09BE\u0987\u099F\u09BE\u09B0", look: "Female_Adult_07", skills: "tender document writing technical proposal" },
-    { id: "h19", duty: "Works out the cost of every bid and keeps the deadlines", dutyBn: "\u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09AC\u09BF\u09A1\u09C7\u09B0 \u0996\u09B0\u099A \u09B9\u09BF\u09B8\u09BE\u09AC \u0995\u09B0\u09BE \u0993 \u09B6\u09C7\u09B7 \u09A4\u09BE\u09B0\u09BF\u0996 \u09AE\u09A8\u09C7 \u09B0\u09BE\u0996\u09BE", pay: 4e4, faith: "hindu", dept: "tender", kind: "human", name: "Simon Leblanc", role: "Cost estimator", roleBn: "\u0995\u09B8\u09CD\u099F \u098F\u09B8\u09CD\u099F\u09BF\u09AE\u09C7\u099F\u09B0", look: "Male_Adult_04", skills: "tender cost estimate price deadline" },
-    { id: "h20", duty: "Sets the technical direction, reviews the software and keeps the systems and backups safe", dutyBn: "Sets the technical direction, reviews the software and keeps the systems and backups safe", pay: 13e4, faith: "", dept: "cto", kind: "human", name: "Olivia Tremblay", role: "Chief Technology Officer (CTO)", roleBn: "Chief Technology Officer (CTO)", look: "Female_Adult_07", skills: "technology architecture security review release software cto" },
-    { id: "h21", duty: "Writes the invoices, follows up what clients owe and pays the bills", dutyBn: "Writes the invoices, follows up what clients owe and pays the bills", pay: 4e4, faith: "", dept: "acc", kind: "human", name: "Claire Dubois", role: "Invoice and bills officer", roleBn: "Invoice and bills officer", look: "Business_Female_01", skills: "invoice bill client payment ledger" },
-    { id: "h22", duty: "Prepares the salary sheet every month and answers questions about it", dutyBn: "Prepares the salary sheet every month and answers questions about it", pay: 58e3, faith: "", dept: "payroll", kind: "human", name: "Owen Gallant", role: "Payroll manager", roleBn: "Payroll manager", look: "Business_Male_05", skills: "payroll salary sheet overtime deduction" },
-    { id: "h23", duty: "Checks attendance, leave and overtime before the salaries are worked out", dutyBn: "Checks attendance, leave and overtime before the salaries are worked out", pay: 38e3, faith: "", dept: "payroll", kind: "human", name: "Chloe Martel", role: "Payroll officer", roleBn: "Payroll officer", look: "Female_Adult_05", skills: "payroll attendance leave overtime payslip" },
-    { id: "h24", duty: "Runs the ERP system that joins sales, accounts, purchases and staff", dutyBn: "Runs the ERP system that joins sales, accounts, purchases and staff", pay: 75e3, faith: "", dept: "erp", kind: "human", name: "Marcus Reid", role: "ERP manager", roleBn: "ERP manager", look: "Male_Adult_16", skills: "erp system process integration module" },
-    { id: "h25", duty: "Keeps the data of all departments clean and makes the monthly figures", dutyBn: "Keeps the data of all departments clean and makes the monthly figures", pay: 46e3, faith: "", dept: "erp", kind: "human", name: "Vanessa Roy", role: "ERP data analyst", roleBn: "ERP data analyst", look: "Female_Adult_11", skills: "erp data report figures dashboard" },
-    { id: "h26", duty: "Writes the posts and films, and keeps the social media pages going", dutyBn: "Writes the posts and films, and keeps the social media pages going", pay: 4e4, faith: "", dept: "mkt", kind: "human", name: "Caleb Fontaine", role: "Content and social media specialist", roleBn: "Content and social media specialist", look: "Male_Adult_06", skills: "content social media post video campaign" },
-    { id: "h27", duty: "Plans how the systems fit together and helps the CTO with every release", dutyBn: "Plans how the systems fit together and helps the CTO with every release", pay: 88e3, faith: "", dept: "cto", kind: "human", name: "Noelle Gauthier", role: "Systems architect", roleBn: "Systems architect", look: "Female_Adult_14", skills: "architecture systems design cloud security" },
-    { id: "h28", duty: "Looks after the regular clients and prepares the offers", dutyBn: "Looks after the regular clients and prepares the offers", pay: 44e3, faith: "", dept: "sales", kind: "human", name: "Connor Walsh", role: "Client manager", roleBn: "Client manager", look: "Business_Male_03", skills: "client offer renewal meeting sales" },
-    { id: "s1", duty: "Serves tea, breakfast and snacks at every desk", dutyBn: "\u09A1\u09C7\u09B8\u09CD\u0995\u09C7 \u09A1\u09C7\u09B8\u09CD\u0995\u09C7 \u099A\u09BE, \u09A8\u09BE\u09B8\u09CD\u09A4\u09BE \u09AA\u09CC\u0981\u099B\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 16e3, faith: "islam", dept: "service", kind: "human", svc: "serve", name: "Dylan Thompson", role: "Office assistant, tea and breakfast", roleBn: "\u0985\u09AB\u09BF\u09B8 \u09B8\u09B9\u0995\u09BE\u09B0\u09C0, \u099A\u09BE \u0993 \u09A8\u09BE\u09B8\u09CD\u09A4\u09BE", look: "Male_Adult_02", seat: "serve", skills: "tea coffee breakfast lunch snack guest" },
-    { id: "s2", duty: "Runs the coffee shop and cooks lunch", dutyBn: "\u0995\u09AB\u09BF \u09B6\u09AA \u099A\u09BE\u09B2\u09BE\u09A8\u09CB \u0993 \u09B2\u09BE\u099E\u09CD\u099A \u09B0\u09BE\u09A8\u09CD\u09A8\u09BE", pay: 22e3, faith: "islam", dept: "service", kind: "human", svc: "bar", name: "Ruth Donnelly", role: "Coffee shop chef", roleBn: "\u0995\u09AB\u09BF \u09B6\u09AA \u09B6\u09C7\u09AB", look: "Chef_Female_01", seat: "barista", skills: "cook kitchen food menu" },
-    { id: "s3", duty: "Works at the reception desk: phone, appointments and the visitor register", dutyBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8 \u09A1\u09C7\u09B8\u09CD\u0995\u09C7\u09B0 \u0995\u09BE\u099C: \u09AB\u09CB\u09A8, \u0985\u09CD\u09AF\u09BE\u09AA\u09AF\u09BC\u09C7\u09A8\u09CD\u099F\u09AE\u09C7\u09A8\u09CD\u099F \u0993 \u09AD\u09BF\u099C\u09BF\u099F\u09B0 \u09B0\u09C7\u099C\u09BF\u09B8\u09CD\u099F\u09BE\u09B0", pay: 26e3, faith: "", dept: "service", kind: "human", svc: "desk", name: "Daniel Carter", role: "Receptionist", roleBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8\u09BF\u09B8\u09CD\u099F", look: "Business_Male_01", seat: "recepA", skills: "reception phone call appointment register letter parcel" },
-    { id: "s4", duty: "Welcomes everybody who comes, talks to them and helps with whatever they need", dutyBn: "\u09AF\u09C7 \u0986\u09B8\u09C7 \u09A4\u09BE\u0995\u09C7 \u09B8\u09CD\u09AC\u09BE\u0997\u09A4 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB, \u0995\u09A5\u09BE \u09AC\u09B2\u09BE \u0993 \u09AF\u09C7\u0995\u09CB\u09A8\u09CB \u09AA\u09CD\u09B0\u09AF\u09BC\u09CB\u099C\u09A8\u09C7 \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09BE", pay: 25e3, faith: "", dept: "service", kind: "human", svc: "desk", turn: 1, name: "Emily Brooks", role: "Receptionist", roleBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8\u09BF\u09B8\u09CD\u099F", look: "Female_Adult_15", seat: "recepB", skills: "reception visitor guest welcome help" },
-    { id: "s5", duty: "Guards the main gate and opens it for everyone", dutyBn: "\u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F \u09AA\u09BE\u09B9\u09BE\u09B0\u09BE \u0993 \u09B8\u09AC\u09BE\u0987\u0995\u09C7 \u0997\u09C7\u099F \u0996\u09C1\u09B2\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 18e3, faith: "islam", dept: "service", kind: "human", svc: "guard", name: "Victor Burke", role: "Gate keeper", roleBn: "\u0997\u09C7\u099F \u0995\u09BF\u09AA\u09BE\u09B0", look: "Police_Male_03", seat: "gateA", skills: "gate security guard" },
-    { id: "s6", duty: "Guards the main gate and opens it for everyone", dutyBn: "\u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F \u09AA\u09BE\u09B9\u09BE\u09B0\u09BE \u0993 \u09B8\u09AC\u09BE\u0987\u0995\u09C7 \u0997\u09C7\u099F \u0996\u09C1\u09B2\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 18e3, faith: "islam", dept: "service", kind: "human", svc: "guard", turn: 1, name: "George Gallagher", role: "Gate keeper", roleBn: "\u0997\u09C7\u099F \u0995\u09BF\u09AA\u09BE\u09B0", look: "Pilot_Male_01", seat: "gateB", skills: "gate security guard night" },
+    { id: "h1", duty: "Runs the client projects, keeps the schedule and reports to the CEO", dutyBn: "\u0995\u09CD\u09B2\u09BE\u09AF\u09BC\u09C7\u09A8\u09CD\u099F\u09C7\u09B0 \u09AA\u09CD\u09B0\u099C\u09C7\u0995\u09CD\u099F \u099A\u09BE\u09B2\u09BE\u09A8\u09CB, \u09B8\u09AE\u09AF\u09BC\u09B8\u09C2\u099A\u09BF \u09A0\u09BF\u0995 \u09B0\u09BE\u0996\u09BE \u0993 \u09B8\u09BF\u0987\u0993-\u0995\u09C7 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB", pay: 95e3, dept: "dev", kind: "human", name: "Joshua Morrison", role: "Project manager", roleBn: "\u09AA\u09CD\u09B0\u099C\u09C7\u0995\u09CD\u099F \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Business_Male_05", seat: "dev3", skills: "plan project client meeting schedule proposal" },
+    { id: "h3", duty: "Builds and maintains the websites and APIs", dutyBn: "\u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u0993 \u098F\u09AA\u09BF\u0986\u0987 \u09A4\u09C8\u09B0\u09BF \u0993 \u09A6\u09C7\u0996\u09BE\u09B6\u09CB\u09A8\u09BE", pay: 85e3, dept: "dev", kind: "human", name: "Lucas Bergeron", role: "Senior software engineer", roleBn: "\u09B8\u09BF\u09A8\u09BF\u09AF\u09BC\u09B0 \u09B8\u09AB\u099F\u0993\u09AF\u09BC\u09CD\u09AF\u09BE\u09B0 \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_10", seat: "dev0", skills: "code software website api develop" },
+    { id: "h9", duty: "Builds the Android and iOS apps", dutyBn: "\u0985\u09CD\u09AF\u09BE\u09A8\u09CD\u09A1\u09CD\u09B0\u09AF\u09BC\u09C7\u09A1 \u0993 \u0986\u0987\u0993\u098F\u09B8 \u0985\u09CD\u09AF\u09BE\u09AA \u09A4\u09C8\u09B0\u09BF", pay: 6e4, dept: "dev", kind: "human", name: "Ryan Campbell", role: "Mobile app developer", roleBn: "\u09AE\u09CB\u09AC\u09BE\u0987\u09B2 \u0985\u09CD\u09AF\u09BE\u09AA \u09A1\u09C7\u09AD\u09C7\u09B2\u09AA\u09BE\u09B0", look: "Male_Adult_06", seat: "dev4", skills: "mobile android ios app" },
+    { id: "h10", duty: "Looks after the database, servers and payment gateway", dutyBn: "\u09A1\u09C7\u099F\u09BE\u09AC\u09C7\u09B8, \u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u0993 \u09AA\u09C7\u09AE\u09C7\u09A8\u09CD\u099F \u0997\u09C7\u099F\u0993\u09AF\u09BC\u09C7 \u09A6\u09C7\u0996\u09BE", pay: 7e4, dept: "dev", kind: "human", name: "Adam Fraser", role: "Backend engineer", roleBn: "\u09AC\u09CD\u09AF\u09BE\u0995\u098F\u09A8\u09CD\u09A1 \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_07", seat: "dev7", skills: "backend database payment gateway" },
+    { id: "h11", duty: "Tests every release and reports the bugs", dutyBn: "\u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09B0\u09BF\u09B2\u09BF\u099C \u099F\u09C7\u09B8\u09CD\u099F \u0995\u09B0\u09BE \u0993 \u09AC\u09BE\u0997 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB", pay: 45e3, dept: "dev", kind: "human", name: "Megan Sinclair", role: "QA engineer", roleBn: "\u0995\u09BF\u0989\u098F \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Female_Adult_05", seat: "dev5", skills: "test qa bug quality" },
+    { id: "h2", duty: "Designs the apps, websites and brand material", dutyBn: "\u0985\u09CD\u09AF\u09BE\u09AA, \u0993\u09AF\u09BC\u09C7\u09AC\u09B8\u09BE\u0987\u099F \u0993 \u09AC\u09CD\u09B0\u09CD\u09AF\u09BE\u09A8\u09CD\u09A1\u09C7\u09B0 \u09A1\u09BF\u099C\u09BE\u0987\u09A8", pay: 5e4, dept: "dev", kind: "human", name: "Amelie Girard", role: "UI designer", roleBn: "\u0987\u0989\u0986\u0987 \u09A1\u09BF\u099C\u09BE\u0987\u09A8\u09BE\u09B0", look: "Business_Female_01", seat: "dev1", skills: "design ui logo banner figma poster brand" },
+    { id: "h12", duty: "Plans the budget and handles tax and the bank", dutyBn: "\u09AC\u09BE\u099C\u09C7\u099F \u09AA\u09B0\u09BF\u0995\u09B2\u09CD\u09AA\u09A8\u09BE, \u099F\u09CD\u09AF\u09BE\u0995\u09CD\u09B8 \u0993 \u09AC\u09CD\u09AF\u09BE\u0982\u0995\u09C7\u09B0 \u0995\u09BE\u099C", pay: 9e4, dept: "fin", kind: "human", name: "Edward MacKenzie", role: "Finance manager", roleBn: "\u09AB\u09BE\u0987\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8 \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Business_Male_03", seat: "fin1", skills: "budget finance tax audit bank" },
+    { id: "h4", duty: "Keeps the accounts, invoices and salary sheet", dutyBn: "\u09B9\u09BF\u09B8\u09BE\u09AC, \u0987\u09A8\u09AD\u09AF\u09BC\u09C7\u09B8 \u0993 \u09AC\u09C7\u09A4\u09A8 \u09B6\u09BF\u099F \u09B0\u09BE\u0996\u09BE", pay: 42e3, dept: "acc", kind: "human", name: "Sarah Bennett", role: "Accountant", roleBn: "\u09B9\u09BF\u09B8\u09BE\u09AC\u09B0\u0995\u09CD\u09B7\u0995", look: "Female_Adult_01", skills: "account invoice salary bill payment" },
+    { id: "h5", duty: "Finds new clients and follows up the deals", dutyBn: "\u09A8\u09A4\u09C1\u09A8 \u0995\u09CD\u09B2\u09BE\u09AF\u09BC\u09C7\u09A8\u09CD\u099F \u0996\u09CB\u0981\u099C\u09BE \u0993 \u09A1\u09BF\u09B2 \u09AB\u09B2\u09CB-\u0986\u09AA", pay: 35e3, dept: "sales", kind: "human", name: "Jacob Murray", role: "Sales executive", roleBn: "\u09B8\u09C7\u09B2\u09B8 \u098F\u0995\u09CD\u09B8\u09BF\u0995\u09BF\u0989\u099F\u09BF\u09AD", look: "Business_Male_06", seat: "desk0", skills: "sales call lead deal quotation" },
+    { id: "h8", duty: "Leads the campaigns and social media", dutyBn: "\u0995\u09CD\u09AF\u09BE\u09AE\u09CD\u09AA\u09C7\u0987\u09A8 \u0993 \u09B8\u09CB\u09B6\u09CD\u09AF\u09BE\u09B2 \u09AE\u09BF\u09A1\u09BF\u09AF\u09BC\u09BE \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 65e3, dept: "mkt", kind: "human", name: "Madison Bouchard", role: "Marketing lead", roleBn: "\u09AE\u09BE\u09B0\u09CD\u0995\u09C7\u099F\u09BF\u0982 \u09B2\u09BF\u09A1", look: "Female_Adult_11", skills: "marketing campaign facebook social ads event" },
+    { id: "h13", duty: "Builds partnerships and prepares tenders", dutyBn: "\u09AA\u09BE\u09B0\u09CD\u099F\u09A8\u09BE\u09B0\u09B6\u09BF\u09AA \u0997\u09A1\u09BC\u09BE \u0993 \u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u09A4\u09C8\u09B0\u09BF", pay: 48e3, dept: "sales", kind: "human", name: "Nathan Doyle", role: "Business development", roleBn: "\u09AC\u09BF\u099C\u09A8\u09C7\u09B8 \u09A1\u09C7\u09AD\u09C7\u09B2\u09AA\u09AE\u09C7\u09A8\u09CD\u099F", look: "Male_Adult_20", seat: "desk4", skills: "partner tender contract business" },
+    { id: "h6", duty: "Handles hiring, leave and staff matters", dutyBn: "\u09A8\u09BF\u09AF\u09BC\u09CB\u0997, \u099B\u09C1\u099F\u09BF \u0993 \u0995\u09B0\u09CD\u09AE\u09C0\u09A6\u09C7\u09B0 \u09AC\u09BF\u09B7\u09AF\u09BC \u09A6\u09C7\u0996\u09BE", pay: 45e3, dept: "admin", kind: "human", name: "Hannah Sutherland", role: "HR officer", roleBn: "\u098F\u0987\u099A\u0986\u09B0 \u0985\u09AB\u09BF\u09B8\u09BE\u09B0", look: "Business_Female_04", seat: "hr0", skills: "hr hiring leave interview policy training" },
+    { id: "h7", duty: "Keeps the network, computers and backups running", dutyBn: "\u09A8\u09C7\u099F\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u0995, \u0995\u09AE\u09CD\u09AA\u09BF\u0989\u099F\u09BE\u09B0 \u0993 \u09AC\u09CD\u09AF\u09BE\u0995\u0986\u09AA \u099A\u09BE\u09B2\u09C1 \u09B0\u09BE\u0996\u09BE", pay: 52e3, dept: "admin", kind: "human", name: "Julian Fortin", role: "IT engineer", roleBn: "\u0986\u0987\u099F\u09BF \u0987\u099E\u09CD\u099C\u09BF\u09A8\u09BF\u09AF\u09BC\u09BE\u09B0", look: "Male_Adult_16", seat: "it0", skills: "server network backup security it computer" },
+    { id: "h14", duty: "Runs every purchase from the request to the handing over", dutyBn: "\u09B0\u09BF\u0995\u09CB\u09AF\u09BC\u09C7\u09B8\u09CD\u099F \u09A5\u09C7\u0995\u09C7 \u09AC\u09C1\u099D\u09BF\u09AF\u09BC\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE \u09AA\u09B0\u09CD\u09AF\u09A8\u09CD\u09A4 \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u0995\u09C7\u09A8\u09BE\u0995\u09BE\u099F\u09BE \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 48e3, dept: "cpd", kind: "human", name: "Derek Hughes", role: "Senior procurement officer", roleBn: "\u09B8\u09BF\u09A8\u09BF\u09AF\u09BC\u09B0 \u0995\u09CD\u09B0\u09AF\u09BC \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Male_Adult_11", skills: "purchase buy procurement order supplier vendor" },
+    { id: "h15", duty: "Collects quotations and compares the suppliers", dutyBn: "\u0995\u09CB\u099F\u09C7\u09B6\u09A8 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE \u0993 \u09B8\u09BE\u09AA\u09CD\u09B2\u09BE\u09AF\u09BC\u09BE\u09B0\u09A6\u09C7\u09B0 \u09A4\u09C1\u09B2\u09A8\u09BE \u0995\u09B0\u09BE", pay: 38e3, dept: "cpd", kind: "human", name: "Natalie Pelletier", role: "Quotation and supplier officer", roleBn: "\u0995\u09CB\u099F\u09C7\u09B6\u09A8 \u0993 \u09B8\u09BE\u09AA\u09CD\u09B2\u09BE\u09AF\u09BC\u09BE\u09B0 \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Female_Adult_14", skills: "quotation price compare supplier" },
+    { id: "h16", duty: "Receives the goods, checks them and hands them over", dutyBn: "\u09AE\u09BE\u09B2 \u09AC\u09C1\u099D\u09C7 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE, \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09BE \u0993 \u09AC\u09C1\u099D\u09BF\u09AF\u09BC\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 3e4, dept: "cpd", kind: "human", name: "Tyler Boudreau", role: "Store and receiving officer", roleBn: "\u09B8\u09CD\u099F\u09CB\u09B0 \u0993 \u09AE\u09BE\u09B2 \u0997\u09CD\u09B0\u09B9\u09A3 \u0995\u09B0\u09CD\u09AE\u0995\u09B0\u09CD\u09A4\u09BE", look: "Male_Adult_12", skills: "store receive delivery goods furniture" },
+    { id: "h17", duty: "Finds the tenders that fit, decides with the CEO which ones to bid for and leads every bid", dutyBn: "\u0989\u09AA\u09AF\u09C1\u0995\u09CD\u09A4 \u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u0996\u09CB\u0981\u099C\u09BE, \u0995\u09CB\u09A8\u099F\u09BE\u09AF\u09BC \u0985\u0982\u09B6 \u09A8\u09C7\u0993\u09AF\u09BC\u09BE \u09B9\u09AC\u09C7 \u09B8\u09BF\u0987\u0993-\u09B0 \u09B8\u09BE\u09A5\u09C7 \u09A0\u09BF\u0995 \u0995\u09B0\u09BE \u0993 \u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09AC\u09BF\u09A1 \u099A\u09BE\u09B2\u09BE\u09A8\u09CB", pay: 62e3, dept: "tender", kind: "human", name: "Gregory Fletcher", role: "Tender manager", roleBn: "\u099F\u09C7\u09A8\u09CD\u09A1\u09BE\u09B0 \u09AE\u09CD\u09AF\u09BE\u09A8\u09C7\u099C\u09BE\u09B0", look: "Male_Adult_08", skills: "tender bid proposal submission rfp" },
+    { id: "h18", duty: "Collects the documents and writes the technical proposal", dutyBn: "\u0995\u09BE\u0997\u099C\u09AA\u09A4\u09CD\u09B0 \u099C\u09CB\u0997\u09BE\u09A1\u09BC \u0995\u09B0\u09BE \u0993 \u099F\u09C7\u0995\u09A8\u09BF\u0995\u09CD\u09AF\u09BE\u09B2 \u09AA\u09CD\u09B0\u09AA\u09CB\u099C\u09BE\u09B2 \u09B2\u09C7\u0996\u09BE", pay: 42e3, dept: "tender", kind: "human", name: "Audrey Lavoie", role: "Bid writer", roleBn: "\u09AC\u09BF\u09A1 \u09B0\u09BE\u0987\u099F\u09BE\u09B0", look: "Female_Adult_07", skills: "tender document writing technical proposal" },
+    { id: "h19", duty: "Works out the cost of every bid and keeps the deadlines", dutyBn: "\u09AA\u09CD\u09B0\u09A4\u09BF\u099F\u09BF \u09AC\u09BF\u09A1\u09C7\u09B0 \u0996\u09B0\u099A \u09B9\u09BF\u09B8\u09BE\u09AC \u0995\u09B0\u09BE \u0993 \u09B6\u09C7\u09B7 \u09A4\u09BE\u09B0\u09BF\u0996 \u09AE\u09A8\u09C7 \u09B0\u09BE\u0996\u09BE", pay: 4e4, dept: "tender", kind: "human", name: "Simon Leblanc", role: "Cost estimator", roleBn: "\u0995\u09B8\u09CD\u099F \u098F\u09B8\u09CD\u099F\u09BF\u09AE\u09C7\u099F\u09B0", look: "Male_Adult_04", skills: "tender cost estimate price deadline" },
+    { id: "h20", duty: "Sets the technical direction, reviews the software and keeps the systems and backups safe", dutyBn: "Sets the technical direction, reviews the software and keeps the systems and backups safe", pay: 13e4, dept: "cto", kind: "human", name: "Olivia Tremblay", role: "Chief Technology Officer (CTO)", roleBn: "Chief Technology Officer (CTO)", look: "Female_Adult_07", skills: "technology architecture security review release software cto" },
+    { id: "h21", duty: "Writes the invoices, follows up what clients owe and pays the bills", dutyBn: "Writes the invoices, follows up what clients owe and pays the bills", pay: 4e4, dept: "acc", kind: "human", name: "Claire Dubois", role: "Invoice and bills officer", roleBn: "Invoice and bills officer", look: "Business_Female_01", skills: "invoice bill client payment ledger" },
+    { id: "h22", duty: "Prepares the salary sheet every month and answers questions about it", dutyBn: "Prepares the salary sheet every month and answers questions about it", pay: 58e3, dept: "payroll", kind: "human", name: "Owen Gallant", role: "Payroll manager", roleBn: "Payroll manager", look: "Business_Male_05", skills: "payroll salary sheet overtime deduction" },
+    { id: "h23", duty: "Checks attendance, leave and overtime before the salaries are worked out", dutyBn: "Checks attendance, leave and overtime before the salaries are worked out", pay: 38e3, dept: "payroll", kind: "human", name: "Chloe Martel", role: "Payroll officer", roleBn: "Payroll officer", look: "Female_Adult_05", skills: "payroll attendance leave overtime payslip" },
+    { id: "h24", duty: "Runs the ERP system that joins sales, accounts, purchases and staff", dutyBn: "Runs the ERP system that joins sales, accounts, purchases and staff", pay: 75e3, dept: "erp", kind: "human", name: "Marcus Reid", role: "ERP manager", roleBn: "ERP manager", look: "Male_Adult_16", skills: "erp system process integration module" },
+    { id: "h25", duty: "Keeps the data of all departments clean and makes the monthly figures", dutyBn: "Keeps the data of all departments clean and makes the monthly figures", pay: 46e3, dept: "erp", kind: "human", name: "Vanessa Roy", role: "ERP data analyst", roleBn: "ERP data analyst", look: "Female_Adult_11", skills: "erp data report figures dashboard" },
+    { id: "h26", duty: "Writes the posts and films, and keeps the social media pages going", dutyBn: "Writes the posts and films, and keeps the social media pages going", pay: 4e4, dept: "mkt", kind: "human", name: "Caleb Fontaine", role: "Content and social media specialist", roleBn: "Content and social media specialist", look: "Male_Adult_06", skills: "content social media post video campaign" },
+    { id: "h27", duty: "Plans how the systems fit together and helps the CTO with every release", dutyBn: "Plans how the systems fit together and helps the CTO with every release", pay: 88e3, dept: "cto", kind: "human", name: "Noelle Gauthier", role: "Systems architect", roleBn: "Systems architect", look: "Female_Adult_14", skills: "architecture systems design cloud security" },
+    { id: "h28", duty: "Looks after the regular clients and prepares the offers", dutyBn: "Looks after the regular clients and prepares the offers", pay: 44e3, dept: "sales", kind: "human", name: "Connor Walsh", role: "Client manager", roleBn: "Client manager", look: "Business_Male_03", skills: "client offer renewal meeting sales" },
+    { id: "s1", duty: "Serves tea, breakfast and snacks at every desk", dutyBn: "\u09A1\u09C7\u09B8\u09CD\u0995\u09C7 \u09A1\u09C7\u09B8\u09CD\u0995\u09C7 \u099A\u09BE, \u09A8\u09BE\u09B8\u09CD\u09A4\u09BE \u09AA\u09CC\u0981\u099B\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 16e3, dept: "service", kind: "human", svc: "serve", name: "Dylan Thompson", role: "Office assistant, tea and breakfast", roleBn: "\u0985\u09AB\u09BF\u09B8 \u09B8\u09B9\u0995\u09BE\u09B0\u09C0, \u099A\u09BE \u0993 \u09A8\u09BE\u09B8\u09CD\u09A4\u09BE", look: "Male_Adult_02", seat: "serve", skills: "tea coffee breakfast lunch snack guest" },
+    { id: "s2", duty: "Runs the coffee shop and cooks lunch", dutyBn: "\u0995\u09AB\u09BF \u09B6\u09AA \u099A\u09BE\u09B2\u09BE\u09A8\u09CB \u0993 \u09B2\u09BE\u099E\u09CD\u099A \u09B0\u09BE\u09A8\u09CD\u09A8\u09BE", pay: 22e3, dept: "service", kind: "human", svc: "bar", name: "Ruth Donnelly", role: "Coffee shop chef", roleBn: "\u0995\u09AB\u09BF \u09B6\u09AA \u09B6\u09C7\u09AB", look: "Chef_Female_01", seat: "barista", skills: "cook kitchen food menu" },
+    { id: "s3", duty: "Works at the reception desk: phone, appointments and the visitor register", dutyBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8 \u09A1\u09C7\u09B8\u09CD\u0995\u09C7\u09B0 \u0995\u09BE\u099C: \u09AB\u09CB\u09A8, \u0985\u09CD\u09AF\u09BE\u09AA\u09AF\u09BC\u09C7\u09A8\u09CD\u099F\u09AE\u09C7\u09A8\u09CD\u099F \u0993 \u09AD\u09BF\u099C\u09BF\u099F\u09B0 \u09B0\u09C7\u099C\u09BF\u09B8\u09CD\u099F\u09BE\u09B0", pay: 26e3, dept: "service", kind: "human", svc: "desk", name: "Daniel Carter", role: "Receptionist", roleBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8\u09BF\u09B8\u09CD\u099F", look: "Business_Male_01", seat: "recepA", skills: "reception phone call appointment register letter parcel" },
+    { id: "s4", duty: "Welcomes everybody who comes, talks to them and helps with whatever they need", dutyBn: "\u09AF\u09C7 \u0986\u09B8\u09C7 \u09A4\u09BE\u0995\u09C7 \u09B8\u09CD\u09AC\u09BE\u0997\u09A4 \u099C\u09BE\u09A8\u09BE\u09A8\u09CB, \u0995\u09A5\u09BE \u09AC\u09B2\u09BE \u0993 \u09AF\u09C7\u0995\u09CB\u09A8\u09CB \u09AA\u09CD\u09B0\u09AF\u09BC\u09CB\u099C\u09A8\u09C7 \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09BE", pay: 25e3, dept: "service", kind: "human", svc: "desk", turn: 1, name: "Emily Brooks", role: "Receptionist", roleBn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8\u09BF\u09B8\u09CD\u099F", look: "Female_Adult_15", seat: "recepB", skills: "reception visitor guest welcome help" },
+    { id: "s5", duty: "Guards the main gate and opens it for everyone", dutyBn: "\u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F \u09AA\u09BE\u09B9\u09BE\u09B0\u09BE \u0993 \u09B8\u09AC\u09BE\u0987\u0995\u09C7 \u0997\u09C7\u099F \u0996\u09C1\u09B2\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 18e3, dept: "service", kind: "human", svc: "guard", name: "Victor Burke", role: "Gate keeper", roleBn: "\u0997\u09C7\u099F \u0995\u09BF\u09AA\u09BE\u09B0", look: "Police_Male_03", seat: "gateA", skills: "gate security guard" },
+    { id: "s6", duty: "Guards the main gate and opens it for everyone", dutyBn: "\u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F \u09AA\u09BE\u09B9\u09BE\u09B0\u09BE \u0993 \u09B8\u09AC\u09BE\u0987\u0995\u09C7 \u0997\u09C7\u099F \u0996\u09C1\u09B2\u09C7 \u09A6\u09C7\u0993\u09AF\u09BC\u09BE", pay: 18e3, dept: "service", kind: "human", svc: "guard", turn: 1, name: "George Gallagher", role: "Gate keeper", roleBn: "\u0997\u09C7\u099F \u0995\u09BF\u09AA\u09BE\u09B0", look: "Pilot_Male_01", seat: "gateB", skills: "gate security guard night" },
     { id: "r1", duty: "Analyses data and writes reports", dutyBn: "\u09A1\u09C7\u099F\u09BE \u09AC\u09BF\u09B6\u09CD\u09B2\u09C7\u09B7\u09A3 \u0993 \u09B0\u09BF\u09AA\u09CB\u09B0\u09CD\u099F \u09A4\u09C8\u09B0\u09BF", dept: "robots", kind: "robot", ai: true, name: "Nova", role: "AI data analyst", roleBn: "\u098F\u0986\u0987 \u09A1\u09C7\u099F\u09BE \u0985\u09CD\u09AF\u09BE\u09A8\u09BE\u09B2\u09BF\u09B8\u09CD\u099F", tint: "#1aa39b", seat: "fin2", skills: "data report analysis analyse excel number research compare summary", dock: "dock0" },
     { id: "r2", duty: "Writes posts, letters and translations", dutyBn: "\u09AA\u09CB\u09B8\u09CD\u099F, \u099A\u09BF\u09A0\u09BF \u0993 \u0985\u09A8\u09C1\u09AC\u09BE\u09A6 \u09B2\u09C7\u0996\u09BE", dept: "robots", kind: "robot", ai: true, name: "Juniper", role: "AI content writer", roleBn: "\u098F\u0986\u0987 \u0995\u09A8\u099F\u09C7\u09A8\u09CD\u099F \u09B0\u09BE\u0987\u099F\u09BE\u09B0", tint: "#e8623f", seat: "desk3", skills: "write content post email letter translate blog caption notice", dock: "dock1" },
     { id: "r3", duty: "Guides visitors and covers the reception desk during breaks", dutyBn: "\u0985\u09A4\u09BF\u09A5\u09BF\u09A6\u09C7\u09B0 \u09AA\u09A5 \u09A6\u09C7\u0996\u09BE\u09A8\u09CB \u0993 \u09AC\u09BF\u09B0\u09A4\u09BF\u09B0 \u09B8\u09AE\u09AF\u09BC \u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8 \u09B8\u09BE\u09AE\u09B2\u09BE\u09A8\u09CB", dept: "robots", kind: "robot", ai: true, svc: "host", name: "Mira", role: "AI receptionist", roleBn: "\u098F\u0986\u0987 \u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8\u09BF\u09B8\u09CD\u099F", tint: "#5a63d8", seat: "recep", skills: "reply customer visitor welcome question support appointment", dock: "dock2" },
@@ -97027,16 +96988,16 @@ var demoSource = {
   plan(s, date6, h) {
     if (isOff(date6, h)) return { absent: true, notYet: true, closed: true, in: 0, out: 0, lunch: 0 };
     if (s.kind === "robot") return { in: h.open - 32, out: h.close + 40, lunch: 9999 };
-    const r = seeded(s.id + date6), pray = prays(s) ? prayers(date6, h).map((q) => [q.start, q.start + 5 + Math.floor(seeded(q.id + s.id + date6)() * 3)]) : [];
+    const r = seeded(s.id + date6);
     if (s.svc) {
       const g = s.svc === "guard", two4 = g || s.svc === "desk";
-      return { pray, in: Math.round(h.open - (g ? 33 : two4 ? 30 : 22) + r() * (two4 ? 3 : 6)), out: Math.round(h.close + (g ? 46 : 30) + r() * (g ? 5 : 9)), lunch: two4 ? h.lunch + (s.turn ? 45 : 0) : h.lunch + 70 };
+      return { in: Math.round(h.open - (g ? 33 : two4 ? 30 : 22) + r() * (two4 ? 3 : 6)), out: Math.round(h.close + (g ? 46 : 30) + r() * (g ? 5 : 9)), lunch: two4 ? h.lunch + (s.turn ? 45 : 0) : h.lunch + 70 };
     }
     if (s.from && date6 < s.from) return { absent: true, notYet: true, in: 0, out: 0, lunch: 0 };
     const late2 = r() < 0.12, absent2 = r() < 0.04 && date6 !== s.from;
     let t = Math.round(h.open + (late2 ? h.grace + 2 + r() * 25 : -12 + r() * 25));
     if (date6 === s.from) t = s.inAt;
-    return { pray, absent: absent2, in: t, out: Math.round(h.close + 1 + r() * 27), lunch: Math.round(h.lunch + r() * 9) };
+    return { absent: absent2, in: t, out: Math.round(h.close + 1 + r() * 27), lunch: Math.round(h.lunch + r() * 9) };
   },
   tasks(date6, hours, staff = []) {
     const T4 = {
@@ -97164,26 +97125,9 @@ var sampleWeeks = (date6, h, kind, make) => {
   }
   return out;
 };
-var prays = (s) => s.kind === "human" && s.faith === "islam" && s.pray !== false;
-function praying(s, p, m, meets) {
-  return (p.pray || []).findIndex(([a, b]) => {
-    if (m < a || p.in >= b) return false;
-    const n = b - a;
-    a = Math.max(a, p.in + 2);
-    for (let moved = true; moved; ) {
-      moved = false;
-      for (const [x, y, l] of meets) if (x < a + n && y > a && l.includes(s.id)) {
-        a = y;
-        moved = true;
-      }
-    }
-    return m >= a && m < a + n;
-  });
-}
 function doing(s, p, m, meets) {
   if (p.absent || m < p.in || m >= p.out) return "off";
   for (const [a, b, l] of meets) if (m >= a && m < b && (l.includes(s.id) || s.svc === "note")) return "meet";
-  if (praying(s, p, m, meets) >= 0) return "pray";
   if (s.kind === "human" && m >= p.lunch && m < p.lunch + (s.svc ? 25 : 44)) return "break";
   return "work";
 }
@@ -129225,7 +129169,12 @@ P.deskLamp = (k) => {
 };
 P.laptop = (k, screen2) => {
   k.slab("alu", rrect(-0.155, -0.108, 0.155, 0.108, 0.012, 4), 2e-3, 0.014, { r: 4e-3, lm: false });
-  k.box("plast", -0.138, 0.0135, -0.012, 0.138, 0.015, 0.09, { r: 0 });
+  k.box("plast", -0.138, 0.0135, -0.012, 0.138, 0.0144, 0.09, { r: 0 });
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 13; i++) {
+    const z2 = -8e-3 + j * 0.0194, w = 0.272 / 13;
+    if (!j && i > 4 && i < 8) continue;
+    k.box("paintM", -0.136 + i * w + 12e-4, 0.0144, z2, !j && i === 4 ? -0.136 + 8 * w - 12e-4 : -0.136 + (i + 1) * w - 12e-4, 0.016, z2 + 0.0166, { r: 0, c: hex3("#2b2e33") });
+  }
   k.box("aluD", -0.048, 0.0135, -0.092, 0.048, 0.0146, -0.026, { r: 0 });
   k.push(0, 0.014, 0.106).tilt(0.32);
   k.box("alu", -0.155, 0, 0, 0.155, 0.212, 6e-3, { r: 3e-3, lm: false });
@@ -129805,7 +129754,7 @@ var ROOMS = [
   { id: "coffee", en: "Coffee Shop", bn: "\u0995\u09AB\u09BF \u09B6\u09AA", r: [11.4, 5.4, 17.6, 11.4], also: [17.6, 0, 24.4, 4.6], floor: null, cam: [20, 7.6, 14.6] },
   { id: "work", en: "Sales and Marketing", bn: "\u09B8\u09C7\u09B2\u09B8 \u0993 \u09AE\u09BE\u09B0\u09CD\u0995\u09C7\u099F\u09BF\u0982", r: [18.2, 4.8, 27.6, 12.6], floor: "carpetWarm", cam: [24, 7.4, 19] },
   { id: "meet", en: "Meeting Room", bn: "\u09AE\u09BF\u099F\u09BF\u0982 \u09B0\u09C1\u09AE", r: [24.8, 0, 31.4, 4.7], floor: "oakFloor", cam: [28.8, 6.6, 10.6] },
-  { id: "lib", en: "Library and Prayer Room", bn: "\u09B2\u09BE\u0987\u09AC\u09CD\u09B0\u09C7\u09B0\u09BF \u0993 \u09A8\u09BE\u09AE\u09BE\u099C\u09C7\u09B0 \u099C\u09BE\u09AF\u09BC\u0997\u09BE", r: [31.6, 0, 36, 5.6], floor: "oakFloor", cam: [32, 5.6, 11] },
+  { id: "lib", en: "Library", bn: "\u09B2\u09BE\u0987\u09AC\u09CD\u09B0\u09C7\u09B0\u09BF", r: [31.6, 0, 36, 5.6], floor: "oakFloor", cam: [32, 5.6, 11] },
   { id: "fin", en: "Finance", bn: "\u09AB\u09BE\u0987\u09A8\u09CD\u09AF\u09BE\u09A8\u09CD\u09B8", r: [28.2, 7, 36, 13.8], floor: "carpetSage", cam: [30.4, 7, 20] },
   { id: "ceo", en: "Director / CEO", bn: "\u09A1\u09BF\u09B0\u09C7\u0995\u09CD\u099F\u09B0 / \u09B8\u09BF\u0987\u0993", r: [11.6, 12.6, 19.2, 20.6], floor: "oakFloor", cam: [17, 7.6, 27] },
   { id: "recep", en: "Reception", bn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8", r: [19.6, 13.4, 27.4, 23], floor: null, cam: [25.6, 5.6, 28.4] },
@@ -129830,6 +129779,7 @@ var solid = grids[0];
 var look = lookOf();
 
 // web/js/org.js
+var bare = ({ faith, pray, ...q }) => q;
 var MAX_FLOORS = 6;
 var LATER = [["tender", /tender|টেন্ডার/i, "sales"], ["acc", /^account/i, "fin"], ["payroll", /payroll/i, "fin"], ["erp", /\berp\b/i, "admin"], ["mkt", /^marketing/i, "sales"], ["cto", /\bcto\b/i, "dev"]];
 var uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -129843,14 +129793,13 @@ var renew = (d) => {
   const R3 = RENAMED[d.id];
   if (R3 && d.name === R3[0] && (!OLD[d.id] || d.photo)) return { ...d, name: R3[1] };
   if (OLD[d.id] !== d.name || d.photo) return d;
-  const { name, look: look2, faith: faith2, pray, ...q } = d;
+  const { name, look: look2, faith, pray, ...q } = d;
   if (/^Welcomes visitors and (answers|keeps)/.test(q.duty || "")) {
     delete q.duty;
     delete q.dutyBn;
   }
   return q;
 };
-var faith = (s, d) => d.faith !== void 0 || s.kind !== "human" ? {} : s && d.name === s.name ? { faith: s.faith, pray: true } : { faith: d.pray ? "islam" : "" };
 var Org = class extends EventTarget {
   constructor() {
     super();
@@ -129954,9 +129903,6 @@ var Org = class extends EventTarget {
   }
   /* editing */
   setHours(h) {
-    if (h.prayer) {
-      for (const v of Object.values(h.prayer)) if (typeof v === "number" && !Number.isFinite(v)) fail2("prayer");
-    }
     if (!(h.close - h.open >= 240) || h.lunch < h.open + 60 || h.lunch > h.close - 75 || h.open < 60 || h.close > 1380) fail2("hours");
     if (h.off?.length > 6) fail2("days");
     this.hours = { ...this.hours, ...h };
@@ -130180,7 +130126,7 @@ var Org = class extends EventTarget {
     }
     if (this.cpd && this.cpd.id !== "cpd") this.staff = this.staff.map((s) => s.dept === "cpd" ? { ...s, dept: this.cpd.id, seat: null } : s);
     const m = new Map(docs.map((d) => [d.id, renew(d)])), extra = docs.filter((d) => !d.removed && !this.staff.some((s) => s.id === d.id)).sort((a, b) => (a.made || 0) - (b.made || 0));
-    let l = this.staff.filter((s) => !m.get(s.id)?.removed).map((s) => m.has(s.id) ? { ...s, ...m.get(s.id), ...faith(s, m.get(s.id)) } : s);
+    let l = this.staff.filter((s) => !m.get(s.id)?.removed).map((s) => m.has(s.id) ? bare({ ...s, ...m.get(s.id) }) : s);
     const i = l.findIndex((x) => this.dept(x.dept)?.fixed);
     l.splice(i < 0 ? l.length : i, 0, ...extra);
     this.staff = l.map((s) => this.home(s)).filter((s) => this.dept(s.dept));
@@ -130488,7 +130434,7 @@ function dayReport(sim, d) {
       leaveType: l?.type || null,
       in: a?.in ?? null,
       out: a?.out ?? null,
-      minutes: { work: Math.round(L.work), meeting: min("meet"), break: min("break"), prayer: min("pray"), idle: Math.round(L.idle), walking: Math.round(L.walk), chatting: Math.round(L.gossip) },
+      minutes: { work: Math.round(L.work), meeting: min("meet"), break: min("break"), idle: Math.round(L.idle), walking: Math.round(L.walk), chatting: Math.round(L.gossip) },
       overtimeMinutes: bot || !a ? 0 : Math.round(sim.hr.worked(s.id, x)),
       tasksDone: x.done?.[s.id] || 0,
       tasksDue: x.due?.[s.id] || 0,
@@ -130646,7 +130592,6 @@ var Devices = class {
     void this.rooms;
     if (act === "meet") return meets.find((q) => m >= q.start && m < q.end && (s.svc === "note" || q.people.includes(s.id)))?.room || "meet";
     if (act === "break") return "coffee";
-    if (act === "pray") return "lib";
     const k = s.seat || "";
     return k === "note" ? "meet" : /^(it|dock)/.test(k) ? "it" : /^(recep|gate)/.test(k) ? "recep" : /^(serve|barista)/.test(k) ? "coffee" : this.seat.get(k) || null;
   }
@@ -130899,7 +130844,7 @@ var Devices = class {
 var def = (k) => k === "alarm" ? false : /^(light|ac|door|show|vac):/.test(k) ? "auto" : /^target:/.test(k) ? 24 : /^(cam|face):/.test(k) ? "on" : void 0;
 
 // web/js/activity.js
-var KINDS2 = ["work", "meet", "idle", "walk", "gossip", "break", "pray"];
+var KINDS2 = ["work", "meet", "idle", "walk", "gossip", "break"];
 var WIN = 20;
 var LOSE = ["idle", "walk", "gossip"];
 var hash2 = (s) => {
@@ -131298,6 +131243,29 @@ ${m.points || "none"}`;
     return ["ceo", ...l].map((id2) => ({ id: id2, name: this.name(id2), mail: this.address(id2) }));
   }
 };
+
+// web/js/sky.js
+var LAT = 23.81;
+var LON = 90.41;
+var ZONE = 6;
+var R = Math.PI / 180;
+var sin = (d) => Math.sin(d * R);
+var cos = (d) => Math.cos(d * R);
+var memo2 = /* @__PURE__ */ new Map();
+function sunTimes(date6) {
+  if (memo2.has(date6)) return memo2.get(date6);
+  const D2 = Date.parse(date6 + "T06:00Z") / 864e5 - 10957.5, g = 357.529 + 0.98560028 * D2, q = 280.459 + 0.98564736 * D2, L = q + 1.915 * sin(g) + 0.02 * sin(2 * g), e = 23.439 - 36e-8 * D2, dec = Math.asin(sin(e) * sin(L)) / R;
+  let ra = Math.atan2(cos(e) * sin(L), cos(L)) / R / 15;
+  const eq2 = ((q / 15 - ra) % 24 + 36) % 24 - 12;
+  const noon = 12 + ZONE - LON / 15 - eq2, hour = (alt) => Math.acos((sin(alt) - sin(LAT) * sin(dec)) / (cos(LAT) * cos(dec))) / R / 15, half = hour(-0.833), m = (h) => Math.round(h * 60);
+  const o = { rise: m(noon - half), noon: m(noon), set: m(noon + half) };
+  memo2.set(date6, o);
+  return o;
+}
+function sunAt(date6, min) {
+  const D2 = Date.parse(date6 + "T00:00Z") / 864e5 - 10957.5 + (min / 60 - ZONE) / 24, g = 357.529 + 0.98560028 * D2, L = 280.459 + 0.98564736 * D2 + 1.915 * sin(g) + 0.02 * sin(2 * g), dec = Math.asin(sin(23.439) * sin(L)) / R, H = (min - sunTimes(date6).noon) / 4, alt = Math.asin(sin(LAT) * sin(dec) + cos(LAT) * cos(dec) * cos(H)) / R;
+  return { alt, az: 180 + Math.atan2(sin(H), cos(H) * sin(LAT) - Math.tan(dec * R) * cos(LAT)) / R };
+}
 
 // web/js/solar.js
 var PLANT = { kwp: 30, battery: 40, buy: 12, sell: 8 };
@@ -133156,7 +133124,7 @@ Question: ${clip4(text3, 500)}`, { modelTier: "default", cache: false, onText() 
 };
 
 // web/js/track.js
-var AT = { meet: "meet", break: "break", pray: "pray" };
+var AT = { meet: "meet", break: "break" };
 var Track = class {
   constructor(sim) {
     this.sim = sim;
@@ -133264,7 +133232,7 @@ var doing2 = (title) => {
   const [v, ...r] = title.trim().split(/\s+/), g = DOING[v.toLowerCase()];
   return g && r.length ? `${g} ${r.join(" ")}` : `working on "${title.trim()}"`;
 };
-var AWAY = { meet: "I'm in a meeting.", break: "I'm on a break.", pray: "I'm praying.", walk: "I'm walking around the office.", gossip: "I'm chatting with a colleague.", idle: "Nothing at the moment." };
+var AWAY = { meet: "I'm in a meeting.", break: "I'm on a break.", walk: "I'm walking around the office.", gossip: "I'm chatting with a colleague.", idle: "Nothing at the moment." };
 var clock = (m) => {
   m = Math.floor(m);
   return `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "am" : "pm"}`;
@@ -133282,7 +133250,7 @@ function exact(sim, s, text3) {
     return off3 ? "I'm not in the office." : act === "work" && n ? `I'm ${doing2(n.title)}.` : AWAY[act] || (n ? `I'm ${doing2(n.title)}.` : "Nothing at the moment.");
   }
   if (is(/^(are you|r u) (busy|free)$/)) {
-    const busy = act === "meet" || act === "pray" || act === "work" && !!n, free = q.endsWith("free");
+    const busy = act === "meet" || act === "work" && !!n, free = q.endsWith("free");
     return off3 ? "I'm not in the office." : busy === !free ? free ? "Yes, I'm free." : "Yes, I'm busy." : free ? "No, I'm busy." : "No, I'm free.";
   }
   if (is(/^(progress( report)?|(your |give me (your |a |the )?|show me your )(progress|status|work)( report)?|status( report)?|how is your (work|task)( going)?)$/)) return [done.length ? `Finished: ${names(done)}.` : "Nothing finished yet.", n ? `Now on: ${n.title}, ${pct2(n)} done.` : "", next.length ? `Still to do: ${names(next)}.` : ""].filter(Boolean).join("\n");
@@ -133425,28 +133393,11 @@ var Sim = class extends EventTarget {
       if (l && !v) return { absent: true, leave: l.type, in: 0, out: 0, lunch: 0 };
       if (o && !p.absent) p.out = this.org.close + o.min + 1;
     }
-    if (p.pray?.length) {
-      const [k, n] = this.mat(s.id), d = k * (PRAYER + 1);
-      p.mat = n;
-      if (k) p.pray = p.pray.map(([a, b]) => [a + d, b + d]);
-    }
     if (s.kind === "human" && v && !p.absent && v.in <= min) {
       p.in = v.in;
       if (v.out && v.out <= min) p.out = v.out;
     }
     return p;
-  }
-  // Ten people pray at a time; the next ten follow. The two at reception and the two at the gate never go together. Gives the group and the mat.
-  mat(id2) {
-    const G = [];
-    for (const s of this.staff) if (prays(s)) {
-      const two4 = s.svc === "desk" || s.svc === "guard";
-      let k = 0;
-      while (G[k] && (G[k].length > 9 || two4 && G[k].some((o) => o.svc === s.svc))) k++;
-      (G[k] ||= []).push(s);
-      if (s.id === id2) return [k, G[k].length - 1];
-    }
-    return [0, 0];
   }
   // The company setup changed during the day: new people get a plan, removed ones disappear, new hours apply at once.
   sync(what) {
@@ -133464,11 +133415,6 @@ var Sim = class extends EventTarget {
     for (const s of this.staff) {
       const p = this.plans[s.id];
       if (!p) this.plans[s.id] = this.plan(s);
-      else if (p.mat != null !== prays(s) && !p.absent) {
-        const q = this.plan(s);
-        p.pray = q.pray || [];
-        p.mat = q.mat;
-      }
       if (p && what === "hours") {
         const a = this.day.att[s.id], q = this.plan(s);
         if (a) {
@@ -133540,17 +133486,11 @@ var Sim = class extends EventTarget {
   }
   // Two people share the reception desk, and two the gate: one waits with a break until the other is back.
   pair(s, a) {
-    const rest = (v) => v === "break" || v === "pray";
+    const rest = (v) => v === "break";
     if (!rest(a) || s.svc !== "desk" && s.svc !== "guard" || rest(this.act[s.id])) return a;
     if (!this.staff.some((o) => o !== s && o.svc === s.svc && rest(this.act[o.id]))) return a;
-    if (a === "pray") {
-      const p = this.plans[s.id], q = p.pray[praying(s, p, this.now, this.meets)];
-      q[0]++;
-      q[1]++;
-    }
     return "work";
   }
-  // the prayer starts later and keeps its length
   active(id2) {
     let best = null, bs = -1;
     for (const t of this.tasks) if (t.who === id2 && t.status !== "done" && t.status !== "review" && !t.hold && (t.at || 0) <= this.now) {
@@ -134101,7 +134041,7 @@ var fill2 = (v, d) => {
   return o;
 };
 var pack = (d) => ({ ...d, att: Object.fromEntries(Object.entries(d.att).map(([k, a]) => [k, { in: a.in, out: a.out, seg: a.seg.map(([act, from, to]) => ({ act, from, to })) }])) });
-var unpack = (d) => ({ ...structuredClone(d), att: Object.fromEntries(Object.entries(d.att || {}).map(([k, a]) => [k, { in: a.in, out: a.out ?? null, seg: (a.seg || []).map((s) => [s.act, s.from, s.to]) }])), done: { ...d.done } });
+var unpack = (d) => ({ ...structuredClone(d), att: Object.fromEntries(Object.entries(d.att || {}).map(([k, a]) => [k, { in: a.in, out: a.out ?? null, seg: (a.seg || []).map((s) => [s.act === "pray" ? "break" : s.act, s.from, s.to]) }])), done: { ...d.done } });
 var total = (a, kind) => (a?.seg || []).reduce((n, s) => n + (s[0] === kind ? s[2] - s[1] : 0), 0);
 
 // server/engine.js
@@ -142320,7 +142260,7 @@ var department = text2.describe("Name of a department");
 var sampleArg = yes.optional().describe("Also give sample days, which were never recorded. Default false.");
 var STATE2 = { queued: "waiting", doing: "in_progress", review: "needs_approval", done: "done" };
 var DECIDED = { wait: "waiting", ok: "approved", no: "refused" };
-var DOING2 = { work: "working", meet: "in a meeting", break: "on a break", pray: "praying", idle: "free", off: "not in the office" };
+var DOING2 = { work: "working", meet: "in a meeting", break: "on a break", idle: "free", off: "not in the office" };
 var low2 = (s) => String(s || "").trim().toLowerCase();
 var when = (d, m) => d ? `${d}${m == null ? "" : " " + hm(m)}` : null;
 var MAX_DAYS = 400;
@@ -142484,10 +142424,10 @@ var TOOLS = [
     const D2 = sim.dev, N = D2.now(), names = { ac: "ac", light: "lights", pc: "computersAndScreens", other: "itRoomAndKitchen" }, by = (v) => Object.fromEntries(GROUPS.map((g) => [names[g], round2(v[g] || 0)]));
     return { date: sim.date, time: hm(Math.floor(sim.min)), sampleReadings: true, powerNowKw: round2(N.power), todayKwh: round2(N.total), todayByUse: by(N.kwh), todayByRoom: N.rooms.map((q, i) => ({ room: D2.rooms[i].en, kwh: round2(GROUPS.reduce((n, g) => n + q.kwh[g], 0)) })), halfHours: N.series.map((s, i) => ({ from: hm(i * 30), averageKw: by(s) })), days: D2.days(a.days || 7).map((d) => ({ date: d.date, kwh: round2(d.total), byUse: by(d.kwh), sampleDay: d.sample })) };
   }),
-  T3("get_activity", "How people spend their time", "Minutes each person spent on work, meetings, idle at the desk, walking around, chatting with colleagues, breaks and prayer, the time on each task and with whom they chatted. With a person it also gives the day minute by minute. Without a date it is today. In this demo office the times come from the smart office, not from tracking real people.", { date: date5.optional(), person: person.optional(), department: department.optional(), include_sample: sampleArg }, (sim, a) => {
+  T3("get_activity", "How people spend their time", "Minutes each person spent on work, meetings, idle at the desk, walking around, chatting with colleagues, breaks, the time on each task and with whom they chatted. With a person it also gives the day minute by minute. Without a date it is today. In this demo office the times come from the smart office, not from tracking real people.", { date: date5.optional(), person: person.optional(), department: department.optional(), include_sample: sampleArg }, (sim, a) => {
     const d = a.date || sim.date, rec = d === sim.date ? sim.day : sim.saved[d]?.rt ? sim.saved[d] : a.include_sample ? sim.past(Math.min(MAX_DAYS, Math.max(1, Math.ceil((Date.parse(sim.date) - Date.parse(d)) / 864e5)))).find((q) => q.date === d) : null;
     if (!rec) refuse(`Nothing was recorded on ${d}.`);
-    const s = a.person && find(sim, a.person), D2 = a.department && dept(sim, a.department), L = sim.life, kind = { work: "work", meet: "meeting", idle: "idle", walk: "walking", gossip: "chatting", break: "break", pray: "prayer" }, n = (i) => sim.person(i)?.name || i;
+    const s = a.person && find(sim, a.person), D2 = a.department && dept(sim, a.department), L = sim.life, kind = { work: "work", meet: "meeting", idle: "idle", walk: "walking", gossip: "chatting", break: "break" }, n = (i) => sim.person(i)?.name || i;
     const row = (p) => {
       const l = L.of(p.id, rec), q = L.sum(l);
       return { ...who(sim, p), minutes: Object.fromEntries(Object.entries(kind).map(([k, v]) => [v, q[k]])), focusPercent: q.focus == null ? null : Math.round(q.focus * 100), tasks: q.tasks.map((t) => ({ title: t.t, minutes: t.m })), chattedWith: q.mates.map(([w, m]) => ({ name: n(w), minutes: m })), ...s ? { timeline: l.map((e) => ({ from: hm(e.a), to: hm(e.z), doing: kind[e.k] || e.k, ...e.t ? { task: e.t.t } : {}, ...e.w ? { with: e.w.map(n) } : {} })) } : {} };

@@ -49,7 +49,7 @@ export class Devices {
   // Where somebody is while doing something.
   place(s, act, m, meets = this.sim.hr.meetings(this.sim.date)) {
     void this.rooms; // works out which seat is in which room
-    if (act === 'meet') return meets.find(q => m >= q.start && m < q.end && (s.svc === 'note' || q.people.includes(s.id)))?.room || 'meet'; if (act === 'break') return 'coffee'; if (act === 'pray') return 'lib';
+    if (act === 'meet') return meets.find(q => m >= q.start && m < q.end && (s.svc === 'note' || q.people.includes(s.id)))?.room || 'meet'; if (act === 'break') return 'coffee';
     const k = s.seat || ''; return k === 'note' ? 'meet' : /^(it|dock)/.test(k) ? 'it' : /^(recep|gate)/.test(k) ? 'recep' : /^(serve|barista)/.test(k) ? 'coffee' : this.seat.get(k) || null;
   }
   outside(date, m) { const w = this.wx.at(Date.parse(date + 'T00:00Z') - 216e5 + m * 6e4); return w ? w.tmp : 21.5 + 5.5 * Math.sin((m - 570) / 1440 * Math.PI * 2); }

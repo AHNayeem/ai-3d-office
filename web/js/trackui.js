@@ -6,7 +6,7 @@ import { DRINKS } from './tea.js';
 export const TKWORDS = { tkT: ['Tracking', 'Tracking'] };
 export function trackUi(x) {
   const { sim, org, view, $, esc, t, clock } = x, K = sim.track, S = { floor: 0, id: '', date: '', list: 'all' }, cur = new Map(), trail = new Map(), nm = id => id === 'ceo' ? org.boss.name : sim.person(id)?.name || '?', dur = m => x.dur(Math.max(0, Math.round(m)));
-  const col = { work: 'work', meet: 'meet', break: 'break', pray: 'break', idle: 'idle' }, word = q => q.k === 'seen' ? 'Went there' : q.k === 'walk' ? 'Walking' : q.t ? q.t : q.w ? `Talking with ${q.w.map(nm).join(', ')}` : x.t('a_' + q.k);
+  const col = { work: 'work', meet: 'meet', break: 'break', idle: 'idle' }, word = q => q.k === 'seen' ? 'Went there' : q.k === 'walk' ? 'Walking' : q.t ? q.t : q.w ? `Talking with ${q.w.map(nm).join(', ')}` : x.t('a_' + q.k);
 
   /* what the smart office shows, once a second */
   function look() {

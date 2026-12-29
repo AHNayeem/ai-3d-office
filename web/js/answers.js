@@ -9,7 +9,7 @@ import { taka } from './buy.js';
 const hm = m => m == null ? '-' : `${Math.floor(m / 60) % 12 || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} ${m < 720 ? 'am' : 'pm'}`, dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`, r1 = v => Math.round(v * 10) / 10, sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 const DEPT = { dev: /softw|sophto|softo|softoy|devel|programm|\bdev\b|\bit team/, fin: /financ|account|finan|phainan|hisab/, sales: /\bsales?\b|\bsels|\bseles|marketing|market/, admin: /\bhr\b|admin|human res|aiti|\bit\b|eichar/, office: /office service|service staff|peon|cleaner/ };
 const STATE = {
-  work: ['working', 'কাজ করছে', 'kaj korche', /\b(working|busy|kaj korche|kaj kortese|kaj korse|kaj korteche|besto)\b/], meet: ['in a meeting', 'মিটিংয়ে', 'meeting e', /\b(in (a |the )?meeting(?! r)|meeting e|mitin e|mitinge)\b/], break: ['on a break', 'বিরতিতে', 'biroti te', /\b(on (a )?break|biroti|lunch e|khacche|khachche)\b/], pray: ['at prayer', 'নামাজে', 'namaz e', /\b(pray|prayer|namaz|namaj|nmaj)/],
+  work: ['working', 'কাজ করছে', 'kaj korche', /\b(working|busy|kaj korche|kaj kortese|kaj korse|kaj korteche|besto)\b/], meet: ['in a meeting', 'মিটিংয়ে', 'meeting e', /\b(in (a |the )?meeting(?! r)|meeting e|mitin e|mitinge)\b/], break: ['on a break', 'বিরতিতে', 'biroti te', /\b(on (a )?break|biroti|lunch e|khacche|khachche)\b/],
   idle: ['free', 'বসে আছে', 'bose ache', /\b(idle|free|bose|boshe|bekar|kaj nei|kaj nai)\b/], walk: ['walking around', 'হাঁটছে', 'hatche', /\b(walk|hata|hatahati|hatche|hatchhe|ghurche|ghurchhe)/], gossip: ['chatting', 'গল্প করছে', 'golpo korche', /\b(gossip|chatting|golpo|glpo|adda)/],
 };
 

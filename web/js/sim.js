@@ -14,8 +14,7 @@ import { Buying } from './buy.js';
 import { Business } from './biz.js';
 import { Papers } from './docs.js';
 import { Track } from './track.js';
-import { demoSource as src, doing, praying, prays, isOff, nextWorkday, clockAt } from './data.js';
-import { PRAYER } from './sky.js';
+import { demoSource as src, doing, isOff, nextWorkday, clockAt } from './data.js';
 import { exact, SHORT } from './exact.js';
 const PRI = { high: 3, normal: 2, low: 1 };
 const jobKey = s => s.job ? `${s.job} ${s.jobFrom} ${s.jobAt} ${s.job === 'own' ? s.duty : ''}` : '';
@@ -47,15 +46,13 @@ export class Sim extends EventTarget {
   replan(id) { const s = this.person(id), a = this.day.att[id], p = this.plans[id]; if (!s || !p || a?.out) return; const q = this.plan(s); if (a) { if (q.leave) return; q.in = a.in; q.punched = true; } this.plans[id] = q; this.ended = this.min >= this.end; this.queueDay(); }
   plan(s, min = this.min) {
     const p = src.plan(s, this.date, this.org.hours), v = this.saved[this.date]?.att?.[s.id]; if (s.kind === 'human' && !p.closed && !p.notYet) { const l = this.hr.leaveOn(s.id, this.date), o = this.hr.otOn(s.id, this.date); if (l && !v) return { absent: true, leave: l.type, in: 0, out: 0, lunch: 0 }; if (o && !p.absent) p.out = this.org.close + o.min + 1; }
-    if (p.pray?.length) { const [k, n] = this.mat(s.id), d = k * (PRAYER + 1); p.mat = n; if (k) p.pray = p.pray.map(([a, b]) => [a + d, b + d]); } if (s.kind === 'human' && v && !p.absent && v.in <= min) { p.in = v.in; if (v.out && v.out <= min) p.out = v.out; } return p;
+    if (s.kind === 'human' && v && !p.absent && v.in <= min) { p.in = v.in; if (v.out && v.out <= min) p.out = v.out; } return p;
   }
-  // Ten people pray at a time; the next ten follow. The two at reception and the two at the gate never go together. Gives the group and the mat.
-  mat(id) { const G = []; for (const s of this.staff) if (prays(s)) { const two = s.svc === 'desk' || s.svc === 'guard'; let k = 0; while (G[k] && (G[k].length > 9 || (two && G[k].some(o => o.svc === s.svc)))) k++; (G[k] ||= []).push(s); if (s.id === id) return [k, G[k].length - 1]; } return [0, 0]; }
   // The company setup changed during the day: new people get a plan, removed ones disappear, new hours apply at once.
   sync(what) {
     this.hr.memo = {}; this.remeet(true); const ids = new Set(this.staff.map(s => s.id)); this.day.late = this.org.late;
     for (const s of this.staff) if (this.jobs && this.jobs.get(s.id) !== jobKey(s)) { this.jobs.set(s.id, jobKey(s)); if (this.closed) continue; this.tasks = this.tasks.filter(t => !(t.demo && t.who === s.id && t.status !== 'done' && t.status !== 'review')); const have = new Set(this.tasks.map(t => t.id)); for (const t of src.tasks(this.date, this.org.hours, this.staff)) if (t.who === s.id && !t.until && !have.has(t.id) && this.min < this.org.close) this.tasks.push({ ...t, prog: 0, status: 'queued', at: t.from || Math.floor(this.min) }); }
-    for (const s of this.staff) { const p = this.plans[s.id]; if (!p) this.plans[s.id] = this.plan(s); else if (p.mat != null !== prays(s) && !p.absent) { const q = this.plan(s); p.pray = q.pray || []; p.mat = q.mat; } if (p && what === 'hours') { const a = this.day.att[s.id], q = this.plan(s); if (a) { q.in = a.in; if (a.out && !q.absent) { if (q.out > this.min) a.out = null; else q.out = a.out; } } q.punched = !!a; this.plans[s.id] = q; } } this.ended = this.min >= this.end;
+    for (const s of this.staff) { const p = this.plans[s.id]; if (!p) this.plans[s.id] = this.plan(s); if (p && what === 'hours') { const a = this.day.att[s.id], q = this.plan(s); if (a) { q.in = a.in; if (a.out && !q.absent) { if (q.out > this.min) a.out = null; else q.out = a.out; } } q.punched = !!a; this.plans[s.id] = q; } } this.ended = this.min >= this.end;
     for (const id of Object.keys(this.plans)) if (!ids.has(id)) { delete this.plans[id]; delete this.act[id]; delete this.day.att[id]; delete this.day.done[id]; } this.tasks = this.tasks.filter(t => ids.has(t.who)); this.queueDay();
   }
   get over() { return this.min >= this.end; }
@@ -74,7 +71,7 @@ export class Sim extends EventTarget {
     this.queueDay(); this.emit('punch', { s: this.person(id), way, at: m }); this.emit('tick', true); return m;
   }
   // Two people share the reception desk, and two the gate: one waits with a break until the other is back.
-  pair(s, a) { const rest = v => v === 'break' || v === 'pray'; if (!rest(a) || (s.svc !== 'desk' && s.svc !== 'guard') || rest(this.act[s.id])) return a; if (!this.staff.some(o => o !== s && o.svc === s.svc && rest(this.act[o.id]))) return a; if (a === 'pray') { const p = this.plans[s.id], q = p.pray[praying(s, p, this.now, this.meets)]; q[0]++; q[1]++; } return 'work'; } // the prayer starts later and keeps its length
+  pair(s, a) { const rest = v => v === 'break'; if (!rest(a) || (s.svc !== 'desk' && s.svc !== 'guard') || rest(this.act[s.id])) return a; if (!this.staff.some(o => o !== s && o.svc === s.svc && rest(this.act[o.id]))) return a; return 'work'; }
   active(id) { let best = null, bs = -1; for (const t of this.tasks) if (t.who === id && t.status !== 'done' && t.status !== 'review' && !t.hold && (t.at || 0) <= this.now) { const s = (t.first ? 1000 : 0) + (t.demo ? 0 : 100) + PRI[t.pri] * 5 + (t.status === 'doing' ? (t.demo ? 50 : 1) : 0); if (s > bs) { bs = s; best = t; } } return best; }
   minute(m) {
     this.now = m; let changed = false; if (this.tasks.some(t => t.until <= m)) this.tasks = this.tasks.filter(t => !(t.until <= m) || t.status === 'done' || t.status === 'review');
@@ -209,5 +206,5 @@ export class Sim extends EventTarget {
 const fill = (v, d) => { const o = { ...d, late: v.late ?? d.late, served: Math.max(v.served || 0, d.served || 0), cleaned: v.cleaned || 0, brief: v.brief, briefAt: v.briefAt, att: { ...d.att }, done: { ...d.done } }; for (const [k, a] of Object.entries(v.att)) { const b = d.att[k], seg = b?.seg?.length ? structuredClone(b.seg) : a.seg; if (seg[0] && b) seg[0][1] = Math.min(a.in, seg[0][2]); o.att[k] = { in: a.in, out: a.out ?? b?.out ?? null, seg }; } for (const k of ['brief', 'briefAt']) if (o[k] == null) delete o[k]; return o; };
 // Saved form of a day: time blocks as {act, from, to} records.
 export const pack = d => ({ ...d, att: Object.fromEntries(Object.entries(d.att).map(([k, a]) => [k, { in: a.in, out: a.out, seg: a.seg.map(([act, from, to]) => ({ act, from, to })) }])) });
-const unpack = d => ({ ...structuredClone(d), att: Object.fromEntries(Object.entries(d.att || {}).map(([k, a]) => [k, { in: a.in, out: a.out ?? null, seg: (a.seg || []).map(s => [s.act, s.from, s.to]) }])), done: { ...d.done } });
+const unpack = d => ({ ...structuredClone(d), att: Object.fromEntries(Object.entries(d.att || {}).map(([k, a]) => [k, { in: a.in, out: a.out ?? null, seg: (a.seg || []).map(s => [s.act === 'pray' ? 'break' : s.act, s.from, s.to]) }])), done: { ...d.done } });
 export const total = (a, kind) => (a?.seg || []).reduce((n, s) => n + (s[0] === kind ? s[2] - s[1] : 0), 0);

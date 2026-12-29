@@ -1,6 +1,6 @@
 // Where everybody was, and what came of every order. The way of a day comes from the activity log; walks that were ordered or seen in the smart office are added to it.
 // Kept for the day. Knows nothing about 3D or pages.
-const AT = { meet: 'meet', break: 'break', pray: 'pray' };
+const AT = { meet: 'meet', break: 'break' };
 export class Track {
   constructor(sim) { this.sim = sim; this.d = { date: '', moves: [], orders: [] }; this.t = null; }
   get day() { const D = this.sim.date || this.sim.clock().date; if (this.d.date !== D) this.d = { date: D, moves: [], orders: [] }; return this.d; }

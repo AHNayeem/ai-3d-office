@@ -50,9 +50,9 @@ export const NARRATION = [
     ['You can make your own rules too. Choose what has to happen, and what the office does about it. The rest is automatic.'],
     ['The servers stand in the IT room, and the robots charge here. When the floor gets dirty, the vacuums set off by themselves.'],
   ]],
-  ['breaks', ['Tea, lunch and prayer'], [
+  ['breaks', ['Tea, lunch and a quiet corner'], [
     ['The coffee shop sends tea and breakfast to every desk. Order from your room, and somebody brings it to you.'],
-    ['Books stand in this room, and at the prayer times the mats are ready.'],
+    ['This is the library. Books, armchairs, and a quiet corner for anyone who wants to read or think.'],
   ]],
   ['upstairs', ['Upstairs'], [
     ['CPD buys everything for the office. Three suppliers give a price, the best one is suggested, and the Director or CEO approves.'],

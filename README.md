@@ -332,7 +332,7 @@ console.log(structuredContent);
 | `list_days`, `get_day`, `get_report` | recorded days, one day, totals for a period |
 | `get_performance` | scores for 7 or 30 days |
 | `list_requests`, `list_meetings` | leave and overtime, meetings with notes and minutes |
-| `get_activity` | minutes each person worked, met, sat idle, walked, chatted and prayed, with a time line |
+| `get_activity` | minutes each person worked, met, sat idle, walked and chatted, with a time line |
 | `get_visitors` | visitors of a day: who, from where, why, whom they saw, arrived, received, left |
 | `get_automation` | rules, recurring tasks, links between the systems, faulty devices (samples), and what has run |
 | `get_purchases` | purchases of CPD: step, quotations, supplier, taka, who approved when, budget, furniture and devices bought (sample data) |
@@ -453,6 +453,8 @@ If the AI is asked whether the data is real, it says so truthfully.
 
 ## Latest changes
 
+- 29 December 2026: people look and work like real people. All ten fingers type on the keys, the right hand goes over to the mouse and clicks, wrists and elbows bend as they should, at every desk, at the reception (which now has its own keyboards) and at the laptop of the CEO. People blink, look about, smile a little and move their lips when they speak. Whoever stands close to you gets finer pictures of skin and clothes (`web/people/near`, loaded only then; not with picture quality Low).
+- 29 December 2026: the prayer room and the prayer breaks are gone, everywhere, and so is the religion field in the settings of a person. The room is the Library now, with armchairs to read. In days recorded earlier that time counts as a break. `get_activity` no longer has minutes for prayer.
 - 29 December 2026: The tour voice says "AI" as one word, without a gap between the letters. CEO, HR, CPD, ERP, QR and IT flow the same way. Nine parts of the tour were recorded again.
 - 29 December 2026: Answers in the chat, from Maple and in Command say only what was asked, in one short sentence. Simple questions (how are you, what are you doing, is it done, when did you come) are answered at once from the office data, without the AI. The progress report holds only the work: finished, now on, still to do.
 - 29 December 2026: "Hey Maple" wakes her more reliably. The microphone starts again by itself after a silence and when you come back to the tab, she hears her name while she speaks or works, and she also takes the name when it is written down a little differently. If she cannot listen, she now says so on the screen. Once the microphone is allowed, she listens from the start until you turn her off.

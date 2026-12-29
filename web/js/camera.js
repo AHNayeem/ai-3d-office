@@ -40,7 +40,7 @@ export const CAMERA = {
 
   /* walking somebody by hand */
   // look: only looking at somebody, who goes on with their work. The first step taken with the joystick makes it walking.
-  leadable(id, look) { const a = this.actors.get(id); if (look && a?.on && !a.ride && !a.coming && a.act !== 'pray') return true; return !!a?.on && !a.coming && !a.ride && !a.who.guest && a.act !== 'off' && a.act !== 'pray' && a.visit !== 5; },
+  leadable(id, look) { const a = this.actors.get(id); if (look && a?.on && !a.ride && !a.coming) return true; return !!a?.on && !a.coming && !a.ride && !a.who.guest && a.act !== 'off' && a.visit !== 5; },
   leadStart(id, cam = 'orbit', look = false) {
     const a = this.actors.get(id); if (this.lead?.a === a) { if (look) this.leadCamera(cam); else if (this.lead.look && this.leadable(id)) this.leadTake(); return true; } if (!this.leadable(id, look)) return false; if (this.walk.on) this.stroll(false); this.calm(true); this.bye(); if (a.floor !== this.floor) { this.go(a.floor); this.onFloor?.(); }
     this.lead = { a, cam: '', run: false, look: true }; this.walk.keys.clear(); this.walk.stick = [0, 0]; if (!look) this.leadTake(true); this.leadCamera(cam); this.onLead?.(); this.onMode?.(); return true;

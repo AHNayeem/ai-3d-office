@@ -5,19 +5,18 @@ import { JOBS, jobOf } from './jobs.js';
 import { demoSource as src } from './data.js';
 import { slotsOf, isOffice } from './plan.js';
 
+const bare = ({ faith, pray, ...q }) => q; // kept by earlier versions, no longer used
 export const MAX_FLOORS = 6;
 // Departments added in a later version: id, how to recognise one the office made itself, and where its people sit when it is not there.
 const LATER = [['tender', /tender|টেন্ডার/i, 'sales'], ['acc', /^account/i, 'fin'], ['payroll', /payroll/i, 'fin'], ['erp', /\berp\b/i, 'admin'], ['mkt', /^marketing/i, 'sales'], ['cto', /\bcto\b/i, 'dev']];
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 
-// Records from before the religion was kept: a demo person keeps theirs. For anybody else it is known only when they took the prayer break, never guessed from a name.
 // The two receptionists became a man and a woman in a later version. A record that still holds the old sample person takes over the new one; anybody the office changed stays.
 const OLD = { s3: 'Farzana Haque', s4: 'Priya Saha' }, 
 // Figures that are no longer here, and who stands in for them.
   YOUNG = { Male_Adult_13: 'Male_Adult_20', Male_Adult_14: 'Male_Adult_16', Business_Male_07: 'Male_Adult_11', Delivery_Male_01: 'Male_Adult_12', Male_Adult_03: 'Male_Adult_08', Male_Adult_05: 'Male_Adult_04', Security_Male_01: 'Police_Male_03', Security_Male_02: 'Pilot_Male_01', Business_Female_02: 'Female_Adult_15', Business_Female_03: 'Female_Adult_11', Female_Adult_09: 'Female_Adult_07', Female_Adult_06: 'Female_Adult_01' },
   renew = d => { if (YOUNG[d.look]) d = { ...d, look: YOUNG[d.look] }; const R = RENAMED[d.id]; if (R && d.name === R[0] && (!OLD[d.id] || d.photo)) return { ...d, name: R[1] }; if (OLD[d.id] !== d.name || d.photo) return d; const { name, look, faith, pray, ...q } = d; if (/^Welcomes visitors and (answers|keeps)/.test(q.duty || '')) { delete q.duty; delete q.dutyBn; } return q; };
-const faith = (s, d) => d.faith !== undefined || s.kind !== 'human' ? {} : s && d.name === s.name ? { faith: s.faith, pray: true } : { faith: d.pray ? 'islam' : '' };
 export class Org extends EventTarget {
   constructor() {
     super(); this.co = company(); this.hours = { ...src.hours }; this.floors = structuredClone(src.floors); this.depts = structuredClone(src.depts); this.staff = structuredClone(src.staff); this.boss = { ...src.boss }; this.saveTo = null; this.gone = new Set(); this.allocate();
@@ -53,7 +52,7 @@ export class Org extends EventTarget {
   changed(what) { this.allocate(); this.dispatchEvent(new CustomEvent('change', { detail: what })); }
 
   /* editing */
-  setHours(h) { if (h.prayer) for (const v of Object.values(h.prayer)) if (typeof v === 'number' && !Number.isFinite(v)) fail('prayer'); if (!(h.close - h.open >= 240) || h.lunch < h.open + 60 || h.lunch > h.close - 75 || h.open < 60 || h.close > 1380) fail('hours'); if (h.off?.length > 6) fail('days'); this.hours = { ...this.hours, ...h }; this.save(); this.changed('hours'); }
+  setHours(h) { if (!(h.close - h.open >= 240) || h.lunch < h.open + 60 || h.lunch > h.close - 75 || h.open < 60 || h.close > 1380) fail('hours'); if (h.off?.length > 6) fail('days'); this.hours = { ...this.hours, ...h }; this.save(); this.changed('hours'); }
   // Name, logo and contact details of the company.
   checkCompany(c) { if (!c.name?.trim()) fail('coName'); if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) fail('coMail'); if (c.web && !/^(https?:\/\/)?[^\s/:]+\.[^\s]+$/i.test(c.web)) fail('coWeb'); }
   setCompany(c) { this.checkCompany(c); const n = { ...this.co, ...c, own: '1' }; for (const k in n) if (!n[k]) delete n[k]; this.co = n; this.save(); this.changed('names'); return n; }
@@ -104,7 +103,7 @@ export class Org extends EventTarget {
   saveStaff(s) { this.saveTo?.(`staff/${s.id}`, clean(s)); }
   restore(setup, docs) {
     if (setup) { this.model = setup.model || 'glass'; this.hours = { ...this.hours, ...setup.hours }; if (setup.boss) Object.assign(this.boss, setup.boss); this.boss.look = YOUNG[this.boss.look] || this.boss.look; if (setup.co?.name) this.co = company(setup.co); if (setup.floors?.length) this.floors = structuredClone(setup.floors); if (setup.depts?.length) this.depts = structuredClone(setup.depts); this.offer(setup); }
-    if (this.cpd && this.cpd.id !== 'cpd') this.staff = this.staff.map(s => s.dept === 'cpd' ? { ...s, dept: this.cpd.id, seat: null } : s); const m = new Map(docs.map(d => [d.id, renew(d)])), extra = docs.filter(d => !d.removed && !this.staff.some(s => s.id === d.id)).sort((a, b) => (a.made || 0) - (b.made || 0)); let l = this.staff.filter(s => !m.get(s.id)?.removed).map(s => m.has(s.id) ? { ...s, ...m.get(s.id), ...faith(s, m.get(s.id)) } : s);
+    if (this.cpd && this.cpd.id !== 'cpd') this.staff = this.staff.map(s => s.dept === 'cpd' ? { ...s, dept: this.cpd.id, seat: null } : s); const m = new Map(docs.map(d => [d.id, renew(d)])), extra = docs.filter(d => !d.removed && !this.staff.some(s => s.id === d.id)).sort((a, b) => (a.made || 0) - (b.made || 0)); let l = this.staff.filter(s => !m.get(s.id)?.removed).map(s => m.has(s.id) ? bare({ ...s, ...m.get(s.id) }) : s);
     const i = l.findIndex(x => this.dept(x.dept)?.fixed); l.splice(i < 0 ? l.length : i, 0, ...extra); this.staff = l.map(s => this.home(s)).filter(s => this.dept(s.dept)); this.allocate();
   }
 }

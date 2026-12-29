@@ -1,6 +1,7 @@
 // Realistic people: Microsoft Rocketbox avatars (MIT licence) packed for the web, with shared motion clips.
 import * as THREE from 'three';
 import { hooks } from './kit.js';
+import { features } from './face.js';
 const TYPES = { Float32Array, Int16Array, Int8Array, Uint8Array, Uint16Array };
 // All model files live in people/pack1.js … pack10.js; file(name) gives the bytes of one of them.
 const packs = Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => import(`../people/pack${i}.js`))).then(l => Object.assign({}, ...l.map(m => m.default)));
@@ -20,21 +21,26 @@ export async function loadClips(sex) {
   } return out;
 }
 // Skin lets a little light through and is softened a bit in colour; hair and cloth hardly shine.
-const DIM = 'reflectedLight.directSpecular *= SHINE; reflectedLight.indirectSpecular *= SHINE;';
+// Nobody disappears in the shade: where hardly any light comes, a little is added.
+const FILL = 'reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * .55 * (1. - smoothstep(.15, 1.3, dot(irradiance, vec3(.333))));';
+const DIM = FILL + 'reflectedLight.directSpecular *= SHINE; reflectedLight.indirectSpecular *= SHINE;';
 function human(m, k) {
-  m.onBeforeCompile = s => { hooks.lit?.(s); let f = s.fragmentShader; if (k === 'head') f = f.replace('#include <map_fragment>', `#include <map_fragment>
-float sg = dot(diffuseColor.rgb, vec3(.3, .55, .15)), sk = smoothstep(.1, .45, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, .02)) * smoothstep(.02, .1, sg); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(sg), diffuseColor.rgb, .8) * vec3(1.03, 1.03, 1.05), sk);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.1, .055, .04) * sk * irradiance * RECIPROCAL_PI; ${DIM.replaceAll('SHINE', 'mix(.25, .8, smoothstep(.02, .08, sg))')}`);
-    else f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DIM.replaceAll('SHINE', k === 'opacity' ? '.3' : '.55')); s.fragmentShader = f; };
+  m.onBeforeCompile = s => { hooks.lit?.(s); let f = s.fragmentShader; if (k === 'head') { s.vertexShader = 'attribute float eye; varying float vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye = eye;'); f = 'varying float vEye;\n' + f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .09, vEye);'); } if (k === 'head') f = f.replace('#include <map_fragment>', `#include <map_fragment>
+float sg = dot(diffuseColor.rgb, vec3(.3, .55, .15)), sk = smoothstep(.1, .45, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, .02)) * smoothstep(.02, .1, sg); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(sg), diffuseColor.rgb, .93) * vec3(1., .985, .98), sk);`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.1, .055, .04) * sk * irradiance * RECIPROCAL_PI; ${DIM.replaceAll('SHINE', 'mix(mix(.25, .8, smoothstep(.02, .08, sg)), 1.15, vEye)')} { vec3 hv = normalize(normalize(vViewPosition) + (viewMatrix * vec4(.25, 1.1, .1, 0.)).xyz * .75); reflectedLight.directSpecular += vEye * pow(max(dot(normal, hv), 0.), 420.) * .8 * clamp(irradiance.g * .6, .08, 1.); }`);
+    else f = (k === 'opacity' ? f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);') : f).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + DIM.replaceAll('SHINE', k === 'opacity' ? '.3' : '.55')); s.fragmentShader = f; };
   m.customProgramCacheKey = () => 'human-' + k; return m;
 }
+// Hair is made of flat cards: it is lit like the round head under it, otherwise every card would show as an edge.
+function hair(meta, a) { const h = meta.mats.indexOf('opacity'), gr = meta.groups.find(q => q[2] === h); if (!gr) return; const done = new Set(); let n = 0, cy = 0, cz = 0; for (let i = gr[0]; i < gr[0] + gr[1]; i++) { const k = a.ix[i]; if (done.has(k) || a.pos[k * 3 + 1] < 1.42) continue; done.add(k); n++; cy += a.pos[k * 3 + 1]; cz += a.pos[k * 3 + 2]; } if (!n) return; let top = 0; for (const k of done) top = Math.max(top, a.pos[k * 3 + 1]); cy = top - .12; cz /= n;
+  for (const k of done) { const x = a.pos[k * 3], y = Math.max(-.03, a.pos[k * 3 + 1] - cy), z = a.pos[k * 3 + 2] - cz, l = Math.hypot(x, y, z) || 1, o = [x / l, y / l, z / l], m = [0, 1, 2].map(c => a.nor[k * 4 + c] / 127), s = m[0] * o[0] + m[1] * o[1] + m[2] * o[2] < 0 ? -1 : 1, r = m.map((v, c) => v * s * .3 + o[c]), L = Math.hypot(...r); r.forEach((v, c) => { a.nor[k * 4 + c] = v / L * 127; }); } }
 const kinds = new Map();
 export function loadLook(id) { if (!kinds.has(id)) kinds.set(id, make(id)); return kinds.get(id); }
 async function make(id) {
   const { meta, a } = await pack(`${id}.bin`), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(a.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(a.sw, 4, true)); g.setIndex(new THREE.BufferAttribute(a.ix, 1));
-  for (const [s, n, m] of meta.groups) g.addGroup(s, n, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.4);
-  const mats = await Promise.all(meta.mats.map(async m => { if (m === 'opacity') { const map = await pic(`${id}_opacity.webp`, true); return human(new THREE.MeshStandardMaterial({ map, roughness: .62, alphaTest: .42, side: THREE.DoubleSide }), m); } const k = m === 'head' || m === 'equipment' ? m : 'body', [map, n] = await Promise.all([pic(`${id}_${k}.jpg`, true), pic(`${id}_${k}_n.jpg`)]); return human(new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: k === 'head' ? .54 : .84 }), k); }));
+  for (const [s, n, m] of meta.groups) g.addGroup(s, n, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.4); await features(id, g); hair(meta, a);
+  const mats = await Promise.all(meta.mats.map(async m => { if (m === 'opacity') { const map = await pic(`${id}_opacity.webp`, true); return human(new THREE.MeshStandardMaterial({ map, roughness: .62, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), m); } const k = m === 'head' || m === 'equipment' ? m : 'body', [map, n] = await Promise.all([pic(`${id}_${k}.jpg`, true), pic(`${id}_${k}_n.jpg`)]); const q = human(new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: k === 'head' ? .54 : .84 }), k); if (k === 'head') q.normalScale.setScalar(.7); return q; }));
   return { id, meta, g, mats };
 }
 export function person(look) {

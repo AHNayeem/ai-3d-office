@@ -23,7 +23,7 @@ export function dayReport(sim, d) {
   const log = sim.life.day(d), people = roster(sim, x).map(s => {
     const a = x.att[s.id], bot = s.kind === 'robot', l = a || bot ? null : sim.hr.leaveOn(s.id, d.date), min = k => Math.round(total(a, k)), L = sim.life.sum(log[s.id]);
     return { id: s.id, name: s.name, type: bot ? 'robot' : 'employee', role: s.role || '', department: s.department || '', dept: s.dept, status: bot ? 'robot' : a ? a.in > lim ? 'late' : 'on_time' : l ? 'leave' : early ? 'not_arrived' : 'absent', leaveType: l?.type || null, in: a?.in ?? null, out: a?.out ?? null,
-      minutes: { work: Math.round(L.work), meeting: min('meet'), break: min('break'), prayer: min('pray'), idle: Math.round(L.idle), walking: Math.round(L.walk), chatting: Math.round(L.gossip) }, overtimeMinutes: bot || !a ? 0 : Math.round(sim.hr.worked(s.id, x)), tasksDone: x.done?.[s.id] || 0, tasksDue: x.due?.[s.id] || 0, tasksOnTime: x.hit?.[s.id] || 0, doneTasks: (x.did?.[s.id] || []).map(q => q.t) };
+      minutes: { work: Math.round(L.work), meeting: min('meet'), break: min('break'), idle: Math.round(L.idle), walking: Math.round(L.walk), chatting: Math.round(L.gossip) }, overtimeMinutes: bot || !a ? 0 : Math.round(sim.hr.worked(s.id, x)), tasksDone: x.done?.[s.id] || 0, tasksDue: x.due?.[s.id] || 0, tasksOnTime: x.hit?.[s.id] || 0, doneTasks: (x.did?.[s.id] || []).map(q => q.t) };
   });
   const names = new Map(people.map(p => [p.id, p.name]));
   return { date: d.date, origin: origin(sim, d.date), today, late: lim, people, overdue: (x.stuck || []).map(q => ({ personId: q.who, name: names.get(q.who) || q.who, task: q.t, due: `${q.on} ${hm(q.due)}` })), briefing: x.brief || sim.saved[d.date]?.brief || null };
@@ -45,7 +45,7 @@ export function range(sim, from, to) {
 
 const pct = (a, b) => b ? a / b * 100 : null;
 export function sum(rows) {
-  const t = { on_time: 0, late: 0, absent: 0, leave: 0, done: 0, due: 0, hit: 0, ot: 0, mins: 0, full: 0, work: 0, meeting: 0, break: 0, prayer: 0, idle: 0, walking: 0, chatting: 0 };
-  for (const p of rows) { if (p.status in t) t[p.status]++; t.done += p.tasksDone; t.due += p.tasksDue; t.hit += p.tasksOnTime; t.ot += p.overtimeMinutes; if (p.type === 'employee') { for (const k of ['work', 'meeting', 'break', 'prayer', 'idle', 'walking', 'chatting']) t[k] += p.minutes[k]; if (p.out !== null) { t.full++; t.mins += p.minutes.work + p.minutes.meeting; } } }
+  const t = { on_time: 0, late: 0, absent: 0, leave: 0, done: 0, due: 0, hit: 0, ot: 0, mins: 0, full: 0, work: 0, meeting: 0, break: 0, idle: 0, walking: 0, chatting: 0 };
+  for (const p of rows) { if (p.status in t) t[p.status]++; t.done += p.tasksDone; t.due += p.tasksDue; t.hit += p.tasksOnTime; t.ot += p.overtimeMinutes; if (p.type === 'employee') { for (const k of ['work', 'meeting', 'break', 'idle', 'walking', 'chatting']) t[k] += p.minutes[k]; if (p.out !== null) { t.full++; t.mins += p.minutes.work + p.minutes.meeting; } } }
   const here = t.on_time + t.late; return { ...t, here, att: pct(here, here + t.absent), punct: pct(t.on_time, here), dead: pct(t.hit, t.due), hours: t.full ? t.mins / t.full : null };
 }

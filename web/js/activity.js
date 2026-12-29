@@ -1,7 +1,7 @@
 // What everybody does minute by minute: work on a task, a meeting, a break, walking around, a chat with colleagues, nothing.
 // The plan of walks and chats is worked out from the date, so the 3D view, the reports and the local server agree.
 // Sample behaviour. For real people it needs a source: a small app on each PC, door cards or presence sensors.
-export const KINDS = ['work', 'meet', 'idle', 'walk', 'gossip', 'break', 'pray'];
+export const KINDS = ['work', 'meet', 'idle', 'walk', 'gossip', 'break'];
 const WIN = 20, LOSE = ['idle', 'walk', 'gossip'];
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const cut = ([a, z], l) => l.map(([b, y]) => [Math.max(a, b), Math.min(z, y)]).filter(q => q[1] > q[0]);

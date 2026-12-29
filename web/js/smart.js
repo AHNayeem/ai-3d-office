@@ -13,7 +13,7 @@ export const SWORDS = {
   dDev: ['Smart office', 'স্মার্ট অফিস'], cPow: ['Power through the day', 'সারাদিনের বিদ্যুৎ'], cUse: ['Where the electricity went today', 'আজ বিদ্যুৎ কোথায় গেল'], cSeven: ['Electricity, last 7 office days', 'শেষ ৭ অফিস দিনের বিদ্যুৎ'], cRooms: ['Room by room', 'রুম অনুযায়ী'], cSys: ['Device systems', 'ডিভাইস সিস্টেম'], roomL: ['Room', 'রুম'], peopleL: ['People', 'মানুষ'], tempL: ['Temperature', 'তাপমাত্রা'], smS: ['Paler bars are filled in.', 'নমুনা রিডিং: এখনো কোনো আসল ডিভাইস যুক্ত নেই। হালকা বারগুলো নমুনা দিনের হিসাব।'],
 };
 const NOTE = { presence: 'pPres', climate: 'pClim', light: 'pLight', energy: 'pEn', door: 'pDoor', face: 'pFace', camera: 'pCam', network: 'pNet', safety: 'pSafe', display: 'pDisp', vacuum: 'pVac', solar: 'pSol' };
-const COL = { ac: 'meet', light: 'break', pc: 'work', other: 'pray' };
+const COL = { ac: 'meet', light: 'break', pc: 'work', other: 'plum' };
 
 export function smart(x) {
   const { sim, view, esc, t, bn, head, back, dayName, clock } = x, dev = sim.dev, L = () => x.lang() === 'bn' ? 1 : 0, nm = d => d.name[L()], sys = k => SYSTEMS[k][L()], n1 = v => bn(v.toFixed(1)), sum = v => GROUPS.reduce((a, g) => a + (v[g] || 0), 0);

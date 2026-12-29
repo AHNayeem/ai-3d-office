@@ -88341,9 +88341,9 @@ function generateChecks(doc, ctx, schema, accessor) {
         break;
       }
       case "length_equals": {
-        const exact = numericOperand(def2.length, "length_equals");
-        const len = codePointLengthVar(doc, ctx, currentAccessor, `${currentAccessor}.length >= ${exact} && ${currentAccessor}.length <= ${def2.length * 2}`);
-        doc.write(`if (${len} !== ${exact}) return INVALID;`);
+        const exact2 = numericOperand(def2.length, "length_equals");
+        const len = codePointLengthVar(doc, ctx, currentAccessor, `${currentAccessor}.length >= ${exact2} && ${currentAccessor}.length <= ${def2.length * 2}`);
+        doc.write(`if (${len} !== ${exact2}) return INVALID;`);
         break;
       }
       case "min_size":
@@ -133258,6 +133258,51 @@ var Track = class {
   }
 };
 
+// web/js/exact.js
+var DOING = { make: "making", cook: "cooking", prepare: "preparing", write: "writing", check: "checking", fix: "fixing", design: "designing", update: "updating", review: "reviewing", test: "testing", build: "building", clean: "cleaning", plan: "planning", call: "calling", send: "sending", reply: "replying", translate: "translating", order: "ordering", serve: "serving", compare: "comparing", create: "creating", draft: "drafting", collect: "collecting", arrange: "arranging", finish: "finishing", welcome: "welcoming", answer: "answering", sort: "sorting", print: "printing", record: "recording", set: "setting", count: "counting", close: "closing", open: "opening", speed: "speeding", follow: "following", watch: "watching", keep: "keeping", connect: "connecting", analyse: "analysing", analyze: "analyzing" };
+var doing2 = (title) => {
+  const [v, ...r] = title.trim().split(/\s+/), g = DOING[v.toLowerCase()];
+  return g && r.length ? `${g} ${r.join(" ")}` : `working on "${title.trim()}"`;
+};
+var AWAY = { meet: "I'm in a meeting.", break: "I'm on a break.", pray: "I'm praying.", walk: "I'm walking around the office.", gossip: "I'm chatting with a colleague.", idle: "Nothing at the moment." };
+var clock = (m) => {
+  m = Math.floor(m);
+  return `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "am" : "pm"}`;
+};
+function exact(sim, s, text3) {
+  const HI = /^(hi+|hey+|hello|good (morning|afternoon|evening)|assalamu? ?alaikum|salam)( there| again)?(?=$|[\s,.!?])/i, first3 = s.name.split(" ")[0].replace(/[^\p{L}\p{N}]/gu, ""), greeted = HI.test(text3.trim());
+  let q = text3.trim().replace(HI, "").replace(new RegExp(`^[\\s,.!?]*(${first3})(?=$|[\\s,.!?])`, "iu"), "").toLowerCase().replace(/[’`]/g, "'").replace(/[?.!,]+/g, " ").replace(/\b(please|right now|now|at the moment|today|currently)\b/g, " ").replace(new RegExp(`\\s${first3.toLowerCase()}\\s*$`, "u"), "").replace(/\s+/g, " ").trim();
+  const is = (r) => r.test(q), act = sim.act[s.id] || "off", a = sim.day.att[s.id], n = sim.active(s.id), today = (t) => t.endOn ? t.endOn === sim.date : t.status === "done" && t.doneOn === sim.date, l = sim.tasks.filter((t) => t.who === s.id), done = l.filter(today), next = l.filter((t) => !["done", "review"].includes(t.status) && t !== n && !t.hold), names = (k) => k.map((t) => t.title).join(", "), off3 = act === "off", pct2 = (t) => `${Math.round(t.prog)}%`;
+  if (!q) return greeted ? "Hello!" : null;
+  if (is(/^(how are you( doing)?|how're you|how is it going|how's it going|kemon acho|kemon achen)$/)) return "I'm doing well, thank you.";
+  if (is(/^(thanks?( you)?( so much| a lot)?|thank you( very| so)? much)$/)) return "You're welcome.";
+  if (is(/^(what are you doing|what're you doing|what are you up to|what are you working on|what is your (current )?(task|work)|ki korcho|ki korchen)$/)) {
+    const w = act === "work" && (s.svc === "clean" || s.svc === "serve") && sim.doingNow?.(s.id);
+    if (w) return `I'm ${w.split(/,|:| to clean/)[0]}.`;
+    return off3 ? "I'm not in the office." : act === "work" && n ? `I'm ${doing2(n.title)}.` : AWAY[act] || (n ? `I'm ${doing2(n.title)}.` : "Nothing at the moment.");
+  }
+  if (is(/^(are you|r u) (busy|free)$/)) {
+    const busy = act === "meet" || act === "pray" || act === "work" && !!n, free = q.endsWith("free");
+    return off3 ? "I'm not in the office." : busy === !free ? free ? "Yes, I'm free." : "Yes, I'm busy." : free ? "No, I'm busy." : "No, I'm free.";
+  }
+  if (is(/^(progress( report)?|(your |give me (your |a |the )?|show me your )(progress|status|work)( report)?|status( report)?|how is your (work|task)( going)?)$/)) return [done.length ? `Finished: ${names(done)}.` : "Nothing finished yet.", n ? `Now on: ${n.title}, ${pct2(n)} done.` : "", next.length ? `Still to do: ${names(next)}.` : ""].filter(Boolean).join("\n");
+  if (is(/^(how (much|far)( (is|have you))?( (done|finished|it|the task|your task|along|complete))*( done| finished| along)?|what percent(age)?( is)?( done)?|(is it|are you|have you) (done|finished)( it| with it| your (task|work))?)$/)) {
+    const yes2 = /^(is it|are you|have you)/.test(q);
+    return n ? yes2 ? `Not yet, ${pct2(n)} is done.` : `${pct2(n)}.` : done.length ? yes2 ? "Yes." : "100%." : "I have no task.";
+  }
+  if (is(/^what (did|have) you (finish(ed)?|done?|complete(d)?)( so far)?$/)) return done.length ? `${names(done)}.` : "Nothing finished yet.";
+  if (is(/^what('s| is| will you do| do you do| are you doing) next$/)) return next.length ? `${next[0].title}.` : "Nothing is planned after this.";
+  if (is(/^(what is left|what's left|what is pending|what remains|what do you (still )?have (left )?to do)$/)) {
+    const k = [...n ? [n] : [], ...next];
+    return k.length ? `${names(k)}.` : "Nothing.";
+  }
+  if (is(/^(when|what time) did you (come|arrive|get here|come in|clock in|punch in|start)( in| to (the )?office| work)?$/)) return a?.in != null ? `At ${clock(a.in)}.` : "I have not come in yet.";
+  if (is(/^(when|what time) (did you (leave|go|go home|clock out|punch out)|do you (leave|finish|go home)|will you (leave|go home|go))( the office)?$/)) return a?.out != null ? `I left at ${clock(a.out)}.` : /did/.test(q) ? "I'm still here." : `The office closes at ${clock(sim.org.close)}.`;
+  return null;
+}
+var SHORT = `Answer exactly what the CEO's last message asks and nothing else, in one short sentence of at most 15 words. Never add anything that was not asked: no status, task, percentage, time, plan, reason, offer, question back, or remark about an earlier answer. Greet only when greeted. Write more only when the CEO asks for it (a list, an explanation, a text to be written). Earlier answers in the conversation may be long or wrong: do not copy their style and do not correct them.
+Examples: "Hi, how are you?" -> "I'm doing well, thank you." "Did you have lunch?" -> "Yes, I did." "What are you doing?" -> "I'm preparing the afternoon snacks."`;
+
 // web/js/sim.js
 var PRI2 = { high: 3, normal: 2, low: 1 };
 var jobKey = (s) => s.job ? `${s.job} ${s.jobFrom} ${s.jobAt} ${s.job === "own" ? s.duty : ""}` : "";
@@ -133772,12 +133817,21 @@ ${l.map((t) => `- ${t.title}: ${t.status}${t.status === "doing" ? ` ${Math.round
     this.put(`chats/${id2}`, { msgs: this.chats[id2].map(({ me, text: text3, at: at2, date: date6 }) => ({ me, text: text3, at: at2, date: date6 })) });
   }
   async chat(id2, text3, plain3) {
-    const s = this.person(id2), log2 = (this.chats[id2] ||= []).slice(-12);
+    const s = this.person(id2), log2 = (this.chats[id2] ||= []).slice(-8);
     this.say(id2, text3, true);
+    const short = exact(this, s, text3);
+    if (short) {
+      const m2 = this.say(id2, short);
+      this.saveChat(id2);
+      this.emit("chat", { id: id2, m: m2, end: true });
+      return m2;
+    }
     const m = this.say(id2, "", false, { wait: true });
     try {
       if (!this.ai) throw 0;
-      const r = await this.ai(`You play ${s.name}, ${s.role}${s.kind === "robot" ? " (a robot)" : ""} in the ${this.org.dept(s.dept)?.en} department of ${this.org.company}, an office that works on Dhaka time. Do not call the office, its people or figures demo, sample or simulated on your own; if you are asked whether data is real or devices are connected, be truthful and say you only know the office data below. The CEO is talking to you at your desk. Answer as ${s.name}, friendly and natural, in 1 to 3 short sentences, plain text with no Markdown or emoji. Always reply in English. Use only the facts below about your work and never invent results, numbers or names; if you do not know, say so.
+      const r = await this.ai(`You play ${s.name}, ${s.role}${s.kind === "robot" ? " (a robot)" : ""} in the ${this.org.dept(s.dept)?.en} department of ${this.org.company}, an office that works on Dhaka time. Do not call the office, its people or figures demo, sample or simulated on your own; if you are asked whether data is real or devices are connected, be truthful and say you only know the office data below. The CEO is talking to you at your desk. Answer as ${s.name}, friendly and natural, plain text with no Markdown or emoji. Always reply in English.
+${SHORT}
+ Use only the facts below about your work and never invent results, numbers or names; if you do not know, say only that.
 
 FACTS
 ${this.about(s)}${this.facts(s)}
@@ -133786,7 +133840,7 @@ CONVERSATION
 ${log2.map((q) => `${q.me ? "CEO" : s.name}: ${q.text}`).join("\n")}
 CEO: ${text3}
 
-Write only ${s.name}'s next line.`, { modelTier: this.tier(s), cache: false, onText: ({ text: text4 }) => {
+Write only ${s.name}'s next line: the answer to that last message, nothing more.`, { modelTier: this.tier(s), cache: false, onText: ({ text: text4 }) => {
         m.text = text4;
         this.emit("chat", { id: id2, m });
       } });
@@ -134065,18 +134119,18 @@ var reader = (store) => ({
   }
 });
 var Engine = class {
-  constructor(store, { clock, fresh = false } = {}) {
+  constructor(store, { clock: clock2, fresh = false } = {}) {
     this.store = store;
-    this.clock = clock;
+    this.clock = clock2;
     this.fresh = fresh;
   }
   // The office as it is right now, rebuilt from the saved data when something changed or a minute has passed.
   async now() {
     if (this.fresh) await this.store.load();
-    const c = new Sim(new Org()), clock = this.clock || c.clock, t = clock(), key = `${this.fresh ? "" : this.store.version} ${t.date} ${Math.floor(t.min)}`;
+    const c = new Sim(new Org()), clock2 = this.clock || c.clock, t = clock2(), key = `${this.fresh ? "" : this.store.version} ${t.date} ${Math.floor(t.min)}`;
     if (!this.fresh && this.memo?.key === key) return this.memo.sim;
     c.timer = 1;
-    c.clock = clock;
+    c.clock = clock2;
     await c.connect(reader(this.store));
     if (!c.db) throw new Error("The saved data could not be read");
     this.memo = { key, sim: c };
@@ -142266,7 +142320,7 @@ var department = text2.describe("Name of a department");
 var sampleArg = yes.optional().describe("Also give sample days, which were never recorded. Default false.");
 var STATE2 = { queued: "waiting", doing: "in_progress", review: "needs_approval", done: "done" };
 var DECIDED = { wait: "waiting", ok: "approved", no: "refused" };
-var DOING = { work: "working", meet: "in a meeting", break: "on a break", pray: "praying", idle: "free", off: "not in the office" };
+var DOING2 = { work: "working", meet: "in a meeting", break: "on a break", pray: "praying", idle: "free", off: "not in the office" };
 var low2 = (s) => String(s || "").trim().toLowerCase();
 var when = (d, m) => d ? `${d}${m == null ? "" : " " + hm(m)}` : null;
 var MAX_DAYS = 400;
@@ -142290,7 +142344,7 @@ var task = (sim, t) => ({ id: t.id, title: t.title, detail: t.detail || "", pers
 function status(sim, s) {
   const a = sim.day.att[s.id], p = sim.plans[s.id], act = sim.act[s.id] || "off", job = act === "work" ? sim.active(s.id) : null, leave = s.kind === "human" && sim.hr.leaveOn(s.id, sim.date);
   const here2 = a && act !== "off", att = s.kind === "robot" ? "robot" : a ? a.in > sim.org.late ? "late" : "on_time" : sim.closed ? "day_off" : p?.notYet ? "not_started_yet" : leave ? "leave" : sim.min < sim.org.open + 60 ? "not_arrived" : "absent";
-  return { inOffice: !!here2, attendance: att, doing: here2 ? DOING[act] || act : a ? "left" : DOING.off, in: hm(a?.in), out: hm(a?.out), task: job ? { title: job.title, progressPercent: Math.round(job.prog), priority: job.pri } : null };
+  return { inOffice: !!here2, attendance: att, doing: here2 ? DOING2[act] || act : a ? "left" : DOING2.off, in: hm(a?.in), out: hm(a?.out), task: job ? { title: job.title, progressPercent: Math.round(job.prog), priority: job.pri } : null };
 }
 var who = (sim, s) => ({ id: s.id, name: s.name, type: s.kind === "robot" ? "robot" : "employee", role: s.role || "", department: sim.org.dept(s.dept)?.en || "" });
 var profile = (sim, s) => ({ ...who(sim, s), responsibility: s.duty || "", skills: s.skillList || [], floor: sim.org.level(sim.org.dept(s.dept)?.floor) + 1, desk: s.seat || null, startsOn: s.from || null });

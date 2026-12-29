@@ -25,6 +25,7 @@ export function commandUi(x) {
     watch: (a, l) => { try { x.tk.watch(a, l); } catch (e) { console.warn('watch', e); } },
     look: r => { if (!view.walk.on && !small()) view.room(r); }, reply: (id, w, moves) => { const a = view.actors.get(id); if (!a?.on) return; if (!view.walk.on) view.chase(id); if (!moves) a.hail = a.pose === 'type' || a.walk ? 0 : 1.6; x.bubble(id, w[S.bn || L() ? 1 : 0]); },
   }), small = () => innerWidth <= 860;
+  sim.doingNow = id => C.doing?.(id) || '';
   const add = m => { m = { at: Math.floor(sim.min), date: sim.date, ...m }; S.log.push(m); if (S.log.length > 60) S.log.splice(0, S.log.length - 60); save(); paint(true); return m; }, save = () => sim.put('app/commands', { list: S.log.filter(m => !m.wait).map(({ wait, views, ...m }, i, l) => ({ ...m, ...(views && i > l.length - 25 ? { views } : {}) })) });
   const act = a => `<button class="ca${a.ok ? '' : ' no'}"${a.k ? ` data-k="${esc(a.k)}"` : ' disabled'}><i>${a.ok ? '✓' : '!'}</i><span>${esc(a.t)}</span></button>`;
   function paint(down) {
@@ -37,7 +38,7 @@ export function commandUi(x) {
   async function send(text, voice) {
     text = text.trim(); if (!text || S.busy) return null; let R = null; S.busy = true; S.bn = false; S.limit = false; const log = S.log.filter(m => !m.wait && (m.text || m.acts?.length)); add({ me: true, text }); const w = add({ text: '', wait: true });
     try { const r = await C.ask(text, log); if (r.views.length) { w.views = r.views; w.li = 0; } w.text = r.reply || (r.acts.length || r.views.length ? '' : CWORDS.cmdErr[S.bn ? 1 : 0]); if (r.acts.length) w.acts = r.acts.map(a => ({ ok: !!a.ok, t: S.bn ? a.bn : a.en, ...(a.k ? { k: a.k } : {}) })); if (r.connect && window.officeLocal) w.ai = true; w.wait = false; save(); paint(true); x.refresh(); if (S.limit) x.toast(t('cmdBusy')); R = { text: w.text, acts: w.acts || [], views: r.views }; if (voice !== 'maple' && (voice || x.aloud())) x.speak({ id: 'ceo' }, w.text || w.acts.map(a => a.t).join(' '));
-      for (const a of r.acts) if (a.ask) sim.chat(a.ask.id, a.ask.text, x.plain(sim.person(a.ask.id))).then(m => { add({ text: m.text, who: a.ask.id }); x.bubble(a.ask.id, m.text); }); }
+      for (const a of r.acts) if (a.ask) sim.chat(a.ask.id, a.ask.text, x.plain(sim.person(a.ask.id), a.ask.text)).then(m => { add({ text: m.text, who: a.ask.id }); x.bubble(a.ask.id, m.text); }); }
     catch (e) { console.error(e); w.text = CWORDS.cmdErr[S.bn ? 1 : 0]; w.wait = false; paint(true); } S.busy = false; return R;
   }
   $('cmdf').addEventListener('submit', e => { e.preventDefault(); if (x.cmdHear()) return x.micTo('cmd-in'); const v = $('cmd-in').value; if (S.busy) return; $('cmd-in').value = ''; grow(); send(v); });

@@ -453,6 +453,7 @@ If the AI is asked whether the data is real, it says so truthfully.
 
 ## Latest changes
 
+- 29 December 2026: Answers in the chat, from Maple and in Command say only what was asked, in one short sentence. Simple questions (how are you, what are you doing, is it done, when did you come) are answered at once from the office data, without the AI. The progress report holds only the work: finished, now on, still to do.
 - 29 December 2026: "Hey Maple" wakes her more reliably. The microphone starts again by itself after a silence and when you come back to the tab, she hears her name while she speaks or works, and she also takes the name when it is written down a little differently. If she cannot listen, she now says so on the screen. Once the microphone is allowed, she listens from the start until you turn her off.
 - 29 December 2026: The Executive Floor look has deeper colours. The light is balanced for noon, evening and night, so the picture is no longer washed out. New: a green marble hall, a screen of oak battens with a display, purple panels in the meeting room, a dark coffee counter, white room labels with a coloured mark and the room size, and a first view from the front.
 - 29 December 2026: new office look **Executive Floor** in place of Garden Court: low white walls with navy edges, cream marble floor, black framed glass, its own floor plan, and a light studio around the building. An office that stood in Garden Court or White Wave now stands in Executive Floor.

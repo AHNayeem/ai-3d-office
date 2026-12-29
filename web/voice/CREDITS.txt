@@ -1,4 +1,2 @@
 The recordings in this folder were made with text to speech models. No real person speaks.
 en: Kokoro 82M, voice af_heart, Apache License 2.0, https://github.com/hexgrad/kokoro
-bn: AI4Bharat Indic-TTS, FastPitch, female voice, MIT License, https://github.com/AI4Bharat/Indic-TTS
-bn, sound of the voice: Vocos (vocos-mel-22khz of BSC-LT), Apache License 2.0, https://huggingface.co/BSC-LT/vocos-mel-22khz

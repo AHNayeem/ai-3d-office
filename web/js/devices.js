@@ -47,6 +47,7 @@ export class Devices {
   room(id) { return this.rooms.find(r => r.id === id); }
   // Where somebody is while doing something.
   place(s, act, m, meets = this.sim.hr.meetings(this.sim.date)) {
+    void this.rooms; // works out which seat is in which room
     if (act === 'meet') return meets.find(q => m >= q.start && m < q.end && (s.svc === 'note' || q.people.includes(s.id)))?.room || 'meet'; if (act === 'break') return 'coffee'; if (act === 'pray') return 'lib';
     const k = s.seat || ''; return k === 'note' ? 'meet' : /^(it|dock)/.test(k) ? 'it' : /^(recep|gate)/.test(k) ? 'recep' : /^(serve|barista)/.test(k) ? 'coffee' : this.seat.get(k) || null;
   }

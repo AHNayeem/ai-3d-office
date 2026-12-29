@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { hooks } from './kit.js';
 const TYPES = { Float32Array, Int16Array, Int8Array, Uint8Array, Uint16Array };
-// All model files live in people/pack1.js … pack7.js; file(name) gives the bytes of one of them.
-const packs = Promise.all([1, 2, 3, 4, 5, 6, 7].map(i => import(`../people/pack${i}.js`))).then(l => Object.assign({}, ...l.map(m => m.default)));
+// All model files live in people/pack1.js … pack10.js; file(name) gives the bytes of one of them.
+const packs = Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => import(`../people/pack${i}.js`))).then(l => Object.assign({}, ...l.map(m => m.default)));
 async function file(name) { const s = (await packs)[name]; if (!s) return null; const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }
 async function pack(name) { const b = (await file(name)).buffer, n = new DataView(b).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), a = {}; for (const [k, [t, o, l]] of Object.entries(meta.arr)) a[k] = new TYPES[t](b, 4 + n + o, l); return { meta, a }; }
 async function pic(name, srgb) {
@@ -30,10 +30,7 @@ reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.1, .055, .04) * sk * 
 }
 const kinds = new Map();
 export function loadLook(id) { if (!kinds.has(id)) kinds.set(id, make(id)); return kinds.get(id); }
-// A second figure from the same model, with its own skin tone.
-const TWINS = { Security_Male_02: ['Security_Male_01', 0x9a9688] };
 async function make(id) {
-  if (TWINS[id]) { const [from, tone] = TWINS[id], o = await loadLook(from); return { ...o, id, mats: o.mats.map((m, i) => { if (o.meta.mats[i] !== 'head') return m; const c = m.clone(); c.color.set(tone); return human(c, 'head'); }) }; }
   const { meta, a } = await pack(`${id}.bin`), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(a.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(a.sw, 4, true)); g.setIndex(new THREE.BufferAttribute(a.ix, 1));
   for (const [s, n, m] of meta.groups) g.addGroup(s, n, m); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.4);

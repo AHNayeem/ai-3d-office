@@ -1,5 +1,5 @@
 // The note taker. It follows every meeting, writes down who is there and where each person's work stands, and
-// leaves the minutes with the meeting. Nobody really speaks in the 3D office: what a person "says" is taken from their
+// leaves the minutes with the meeting. Nobody really speaks in the smart office: what a person "says" is taken from their
 // tasks. Real words come from the owner, typed or spoken into the meeting. Knows nothing about 3D.
 const two = n => String(n).padStart(2, '0'), digits = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 const at = (m, b) => { const h = Math.floor(m / 60), s = `${h % 12 || 12}:${two(m % 60)}`; return b ? digits(s) : `${s} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -75,8 +75,8 @@ POINTS OF THE CEO\n${m.points || 'none'}`;
     o.push(b ? `নোট নিয়েছে: নোটা, এআই নোট টেকার, ${this.sim.org.company}` : `Notes taken by Nota, AI note taker, ${this.sim.org.company}`); return o.join('\n').trim();
   }
   subject(m, lang) { return `${lang === 'bn' ? 'মিটিং নোট' : 'Meeting notes'}: ${this.title(m, lang === 'bn')}, ${m.date}`; }
-  // Addresses for the mail demo. ".example" belongs to nobody, so these can never reach a real person.
-  demo(name) { return `${String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'office'}@${this.sim.org.company.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40) || 'office'}.example`; }
+  // Addresses shown for people who have none. They are only shown: no mail ever leaves the office.
+  demo(name) { return `${String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'office'}@${this.sim.org.company.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40) || 'office'}.com`; }
   address(id) { return this.mail(id) || this.demo(id === 'ceo' ? 'ceo' : this.name(id)); }
   // Who gets the mail: the people who were there, and always the CEO.
   receivers(m) { const l = (this.draft(m)?.here || []).filter(id => this.sim.person(id)?.kind === 'human'); return ['ceo', ...l].map(id => ({ id, name: this.name(id), mail: this.address(id) })); }

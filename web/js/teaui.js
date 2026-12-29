@@ -21,6 +21,6 @@ export function teaUi(x) {
   return { room, can: id => sim.tea.open && id !== 'coffee' && here(id).length > 0, on: id => drinker(id) && sim.tea.open && sim.act[id] !== 'off' && !!view.actors.get(id)?.on, DO: {
     tdrink: k => { D.drink = k; x.refresh(); }, twho: id => { D.out.has(id) ? D.out.delete(id) : D.out.add(id); x.refresh(); }, tea: id => send(D.drink, id, here(id).filter(i => !D.out.has(i))),
     teafor: id => send(D.drink, sim.dev.place(sim.person(id) || { id }, sim.act[id], sim.min) || view.seat(sim.person(id)?.seat)?.room || 'ceo', [id]), tearoom: id => x.show('room', id, false),
-  }, name, served: o => o.to.some(q => q.s === 'ok') && x.toast(`${t('teaDone')}: ${o.to.filter(q => q.s === 'ok').map(q => name(q.id)).join(', ')}`) };
+  }, name, served: o => o.to.some(q => q.s === 'ok') && x.toast(`${DRINKS[o.drink][0]} is served: ${o.to.filter(q => q.s === 'ok').map(q => name(q.id)).join(', ')}`) };
 }
 const CUP = '<svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-1 1 1 2 0 3M12 3.5c-1 1 1 2 0 3"/></svg>';

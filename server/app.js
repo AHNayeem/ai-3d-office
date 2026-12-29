@@ -1,8 +1,9 @@
-// The office of Navigate Group Canada on your own computer.
+// The office of Navigate Group on your own computer.
 //   node app.mjs         starts the office at http://localhost:4820
 //   node app.mjs --autostart on|off   starts it in the background at every login (Mac)
 //   node app.mjs --login public|own|off  opens the office at the public address of a server, behind a login
 //   node app.mjs --mcp   speaks MCP over stdin/stdout, for apps that start the server themselves
+import { company } from '../web/js/brand.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -57,7 +58,7 @@ async function office() {
   // From outside only with a password, and always at the port that was chosen, because a firewall rule belongs to it.
   const wanted = login.data && !login.data.closed, open = wanted && await listen(publicApp(ctx), login.data.port, '0.0.0.0').catch(() => null); if (wanted && !open) console.error(`The public address could not be opened: port ${login.data.port} is taken or not allowed.`);
   await network.apply(); const url = `http://localhost:${port}`;
-  console.log(`\n  ${store.get('org', 'setup')?.co?.name || 'Navigate Group Canada'} office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}${open ? `\n  Public address:        port ${login.data.port}, with the login` : ''}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
+  console.log(`\n  ${company(store.get('org', 'setup')?.co).name} office is running.\n\n  Office and dashboard:  ${url}\n  For other apps (MCP):  ${url}/mcp\n  Saved data:            ${dataDir}${open ? `\n  Public address:        port ${login.data.port}, with the login` : ''}\n\n  Keep this window open. Press Ctrl+C to stop.\n`);
   const record = () => engine.record().catch(e => console.error('The day could not be saved:', e.message)); await record();
   let mailing = false; const mails = async () => { if (mailing) return; mailing = true; const open = async () => engine.pageOpen((await engine.now()).date); try { await mailer.tick(await open()); } catch (e) { console.error('Meeting notes:', e.message); } try { await pilot.tick(await open()); } catch (e) { console.error('Automation:', e.message); } mailing = false; };
   const timer = setInterval(() => record().then(mails), +(process.env.OFFICE_TICK || 60e3)); mails(); openBrowser(url);

@@ -7,9 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { models, pick, SERVICES } from './ai.js';
-import { COOKIE, DAYS, loginPage, newPassword } from './login.js';
+import { existsSync } from 'node:fs';
+import { COOKIE, DAYS, DEMO_CODE, loginPage, newPassword } from './login.js';
 import { createMcp } from './mcp.js';
 import { ask, Refusal, TOOLS } from './tools.js';
+import { company, ownLogo } from '../web/js/brand.js';
 
 const digest = v => createHash('sha256').update(String(v)).digest(), same = (a, b) => timingSafeEqual(digest(a), digest(b));
 const failed = (e, _req, res, _next) => { const code = e.status || e.statusCode || 500; if (code >= 500) console.error(e); if (!res.headersSent) res.status(code).json({ error: code >= 500 ? 'Something went wrong on the server' : e.message, ...(code < 500 && typeof e.code === 'string' ? { code: e.code } : {}) }); else res.end(); };
@@ -62,27 +64,28 @@ const guard = res => res.set({ 'x-content-type-options': 'nosniff', 'x-frame-opt
 // Other websites cannot send this header here.
 const ownPage = (req, res, next) => req.headers['x-office'] !== '1' || !['same-origin', undefined].includes(req.headers['sec-fetch-site']) ? res.status(403).json({ error: 'Only for the office page' }) : (res.set('cache-control', 'no-store'), next());
 
-// The company's logo, also as the small picture in the browser tab. Without a logo that is the maple leaf.
+// The company's logo, also as the small picture in the browser tab. The company's own name always has its own icon, drawn for small sizes; another company gets its uploaded logo.
 function signs(app, { store, webDir }) {
-  const send = (res, f) => res.set('cache-control', 'no-cache').sendFile(f, { dotfiles: 'allow' }, e => { if (e && !res.headersSent) res.status(404).end(); }), logo = () => { const id = store.get('org', 'setup')?.co?.logo; return id ? store.photo(id) : null; };
+  const send = (res, f) => res.set('cache-control', 'no-cache').sendFile(f, { dotfiles: 'allow' }, e => { if (e && !res.headersSent) res.status(404).end(); }), logo = () => { const co = company(store.get('org', 'setup')?.co), own = ownLogo(co); return co.logo ? store.photo(co.logo) : own && path.join(webDir, own.src); };
   app.get('/login/logo', (_req, res) => { const f = logo(); f ? send(res, f) : res.status(404).end(); });
-  app.get(['/login/icon', '/favicon.ico'], (_req, res) => send(res, logo() || path.join(webDir, 'login/icon.png')));
+  app.get(['/login/icon', '/favicon.ico'], (req, res) => { const co = company(store.get('org', 'setup')?.co), up = co.logo && !/^navigate\b/i.test(co.name || '') && store.photo(co.logo); send(res, up && existsSync(up) ? up : path.join(webDir, req.path === '/favicon.ico' ? 'login/favicon.ico' : 'login/icon.png')); });
 }
 
 // The same office at the public address of a server. Everything except the login page needs the password first.
 export function publicApp(ctx) {
-  const app = express(), { login, store, webDir } = ctx, co = () => store.get('org', 'setup')?.co || {}; app.disable('x-powered-by');
+  const app = express(), { login, store, webDir } = ctx, co = () => company(store.get('org', 'setup')?.co); app.disable('x-powered-by');
   app.set('trust proxy', 'loopback'); // a web server on this machine, such as Caddy, says who is really asking and whether by https
   app.use((_req, res, next) => { guard(res); next(); });
   app.use(forApps(ctx)); // behind the office key, as everywhere
   const limit = rateLimit({ windowMs: 15 * 60e3, limit: 10, skipSuccessfulRequests: true, requestWasSuccessful: (_q, s) => s.statusCode !== 401, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many wrong passwords. Wait 15 minutes.' } });
   const cookie = (req, v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict${req.secure ? '; Secure' : ''}${age === null ? '' : `; Max-Age=${age}`}`;
-  app.get('/login', (_req, res) => res.set({ 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'" }).type('html').send(loginPage({ name: co().name || 'Navigate Group Canada', logo: !!(co().logo && store.photo(co().logo)) })));
+  app.get('/login', (_req, res) => res.set({ 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'" }).type('html').send(loginPage({ name: co().name, logo: !!(co().logo ? store.photo(co().logo) : ownLogo(co())), word: !!ownLogo(co())?.word })));
   signs(app, ctx);
   app.use('/login', express.static(path.join(webDir, 'login'), { index: false, redirect: false, setHeaders: res => res.set('cache-control', 'no-cache') }));
   app.post('/login', ownPage, limit, express.json({ limit: '4kb' }), async (req, res) => {
     const u = await login.who(req.body?.email, req.body?.password); if (!u) return res.status(401).json({ error: 'Wrong email or password' });
-    res.set('set-cookie', cookie(req, login.ticket(u, req.body.remember === true), req.body.remember === true ? DAYS * 86400 : null)).json({ ok: true });
+    const code = req.body.code; if (code === undefined) return res.json({ step: 'code' }); if (String(code).trim() !== DEMO_CODE) return res.status(401).json({ error: 'Wrong code' });
+    res.set('set-cookie', cookie(req, login.ticket(u, req.body.remember === true), req.body.remember === true ? DAYS * 86400 : null)).json({ ok: true, name: u.name });
   });
   app.post('/logout', ownPage, (req, res) => res.set('set-cookie', cookie(req, '', 0)).json({ ok: true }));
   app.use((req, res, next) => (req.user = login.of(req)) ? next() : req.method === 'GET' && ['/', '/index.html'].includes(req.path) ? res.set('cache-control', 'no-store').redirect('/login') : res.status(401).json({ error: 'Sign in first' }));
@@ -105,7 +108,7 @@ function officePages(app, { login, store, settings, writer, pages, lastSeen, web
   const me = req => outside ? req.user : null, role = req => me(req)?.role || 'admin', demo = req => role(req) === 'demo';
   const admin = (req, res, next) => role(req) === 'admin' ? next() : refuse(res), notUser = (req, res, next) => role(req) === 'user' ? refuse(res) : next(), refuse = res => res.status(403).json({ error: 'Not with this login' });
   // Salaries are closed to users, and a command chat to everybody but its owner.
-  const hidden = (req, path) => (path === 'org/pay' && role(req) === 'user') || (path.startsWith('app/commands-') && path !== `app/commands-${me(req)?.id}`);
+  const hidden = (req, path) => (['org/pay', 'app/wages'].includes(path) && role(req) === 'user') || (path.startsWith('app/commands-') && path !== `app/commands-${me(req)?.id}`);
   local.use('/db/:c/:id', (req, res, next) => hidden(req, `${req.params.c}/${req.params.id}`) ? req.method === 'GET' ? res.json({ data: null }) : refuse(res) : next());
   const page = req => /^[\w-]{6,40}$/.exec(req.headers['x-page'] || '')?.[0];
   local.get('/db/:c', (req, res) => res.json({ docs: store.list(req.params.c).filter(d => !hidden(req, `${req.params.c}/${d.id}`)).map(d => ({ ...d, rev: store.rev(req.params.c, d.id) })) }));

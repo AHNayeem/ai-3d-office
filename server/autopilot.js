@@ -3,11 +3,11 @@
 const tidy = v => JSON.parse(JSON.stringify(v));
 
 export class Autopilot {
-  constructor({ store, engine }) { Object.assign(this, { store, engine }); this.since = {}; this.buys = null; }
+  constructor({ store, engine }) { Object.assign(this, { store, engine }); this.since = {}; this.buys = null; this.biz = null; }
   async tick(pageOpen) {
     if (pageOpen) return; const s = await this.engine.now();
-    if (s.date !== this.date) { this.date = s.date; this.since = {}; this.buys = null; }
+    if (s.date !== this.date) { this.date = s.date; this.since = {}; this.buys = null; this.biz = null; }
     s.db = { doc: p => { const [c, id] = p.split('/'); return { set: d => this.store.put(c, id, tidy(d)), delete: () => this.store.delete(c, id) }; } };
-    s.auto.since = this.since; s.buy.last = this.buys; s.auto.ready = true; s.auto.minute(Math.floor(s.min)); this.since = s.auto.since; this.buys = s.buy.last; await s.q; s.auto.ready = false;
+    s.auto.since = this.since; s.buy.last = this.buys; s.biz.last = this.biz; s.auto.ready = true; s.auto.minute(Math.floor(s.min)); this.since = s.auto.since; this.buys = s.buy.last; this.biz = s.biz.last; await s.q; s.auto.ready = false;
   }
 }

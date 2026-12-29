@@ -2,8 +2,8 @@
 # Starts the office on Linux: double-click this file, or run it in a terminal.
 #   ./start-linux.sh           start the office
 #   ./start-linux.sh on        keep it running in the background with pm2, also after a restart of the computer
-#   ./start-linux.sh public    the same, and open it at the public IP address of this server, with a login page (demo login at first)
-#   ./start-linux.sh login     makes you an admin with your own email and password, and ends the demo login
+#   ./start-linux.sh public    the same, and open it at the public IP address of this server, with a login page (shared sign-in at first)
+#   ./start-linux.sh login     makes you an admin with your own email and password, and ends the shared sign-in
 #   ./start-linux.sh private   close the public address again
 #   ./start-linux.sh off       stop the office (the saved data stays)
 #   ./start-linux.sh status    is it running?
@@ -146,7 +146,7 @@ turn_public() {
   [ -n "$mail" ] && echo "  Email:     $mail"
   [ -n "$show" ] && echo "  Password:  $show"
   if [ "$1" = demo ] && [ -n "$show" ]; then
-    echo; echo "  This is the demo login, and everybody can know it. Before you enter anything real, set your own:"
+    echo; echo "  This is the shared sign-in, and everybody can know it. Before you enter anything real, set your own:"
     echo; echo "    ./start-linux.sh login"
   elif [ -n "$show" ]; then echo "  Write the password down, it is not shown again."; fi
   [ "$1" = own ] && echo "  You are an admin. Add the others in the office under Settings, Users."
@@ -166,7 +166,7 @@ turn_off() {
 icon() {
   local text d n=0; text="[Desktop Entry]
 Type=Application
-Name=AI 3D Office
+Name=AI Smart Office
 Comment=Start the office
 Exec=\"$(printf '%s' "$SELF" | sed 's/[\\"`$]/\\&/g; s/\\/\\\\/g; s/%/%%/g')\"
 Icon=applications-office
@@ -177,7 +177,7 @@ Categories=Office;"
     [ -d "$d" ] || continue; printf '%s\n' "$text" > "$d/$NAME.desktop" && chmod +x "$d/$NAME.desktop" && n=1
     command -v gio >/dev/null 2>&1 && gio set "$d/$NAME.desktop" metadata::trusted true >/dev/null 2>&1
   done
-  [ $n = 1 ] && echo "  The icon \"AI 3D Office\" is ready. If the desktop asks, right-click it and choose Allow Launching."
+  [ $n = 1 ] && echo "  The icon \"AI Smart Office\" is ready. If the desktop asks, right-click it and choose Allow Launching."
 }
 
 case "$CMD" in

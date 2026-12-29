@@ -1,8 +1,10 @@
-// The Navigate Group Canada floor: rooms, walls, furniture, seats and the walking grid.
+// The Navigate Group floor: rooms, walls, furniture, seats and the walking grid.
 import { brand, fit as fitIn } from './brand.js';
 import * as THREE from 'three';
 import { M, Batch, screen, rng } from './kit.js';
 import { clockBoard, leafGeo, painting, plaid } from './canada.js';
+import { lookOf, dress } from './looks.js';
+import { panes, crown, yard, counter, DESKS, corner } from './models.js';
 
 export const W = 36, D = 23, FH = 3.3, STREET = 29.8, DOOR = 23.2; // metres; people come in at x=DOOR on the front (z=D)
 // Rooms of the ground floor; rooms of upper floors (with f = 1, 2, …) are added by buildUpper.
@@ -28,6 +30,7 @@ const GROUND = [{ id: 'dev', room: 'dev', seats: nums('dev', 9) }, { id: 'fin', 
 const UPPER = [[0, 0, 9.4, 10], [11.8, 0, 23.8, 10], [24, 0, 36, 10], [0, 12.6, 11.8, 23], [12, 12.6, 23.8, 23], [24, 12.6, 36, 23]], cols = r => Math.floor((r[2] - r[0] - .4) / 2.8);
 // Rooms that a department can take on a floor (n = 0 is the ground floor, fid = the floor's id).
 export const slotsOf = (n, fid) => n === 0 ? GROUND : UPPER.map((r, k) => ({ id: `${fid}-${k}`, room: `${fid}-${k}`, r, seats: nums(`${fid}-${k}-`, cols(r) * 3) }));
+export const isOffice = n => /\bcto\b|technology officer/i.test(n || '');
 export const seats = {};      // name -> {x,z,ry,pose,ax,az,room,cup?,plate?}
 export const outer = [];      // outer walls that fold down when they face the camera
 export const readers = [];    // face readers beside the department doors
@@ -67,6 +70,8 @@ export function findPath(x0, z0, x1, z1, f = 0) {
   return out.map(([i, j]) => ({ x: OX + (i + .5) * C, z: OZ + (j + .5) * C }));
 }
 
+export let look = lookOf(); // the model the office is built in
+export const crowns = [];   // what stands above the back wall of the top floor on view
 /* ---------- build ---------- */
 const PI = Math.PI, FROST = [[.92, .035], [1.02, .2], [1.27, .035]]; // frosted bands on the glass walls
 // An office chair that can be moved on its own: at the reception desk it rolls back when somebody stands up.
@@ -83,13 +88,14 @@ function tools(b, parent, f) {
   const over = heads[f] ||= []; const head = (x0, z0, x1, z1, h) => over.push([x0, z0, x1, z1, h]);
   const o = b.at(), seat = (name, x, z, ry, pose, ax, az, room, more) => { seats[name] = { x, z, ry, pose, ax, az, room, f, ...more }; };
   /* glass walls with black frames and a warm light line on top */
-  const H = 2.5, glazeX = (x0, x1, z, solidBase = 0) => { for (const [y, h] of FROST) o.box(M.frost, x1 - x0, h, .004, (x0 + x1) / 2, y, z + .013); const n = Math.max(1, Math.round((x1 - x0) / 2.1)), w = (x1 - x0) / n, c = (x0 + x1) / 2, L = x1 - x0; o.box(M.glass, L, H - .1, .02, c, .05, z); for (let i = 0; i <= n; i++) o.box(M.steel, .055, H, .07, x0 + i * w, 0, z); for (const y of [0, H - .06]) o.box(M.steel, L, .06, .07, c, y, z); head(x0, z - .05, x1, z + .05, H); block(x0, z - .05, x1, z + .05); };
-  const glazeZ = (z0, z1, x) => { for (const [y, h] of FROST) o.box(M.frost, .004, h, z1 - z0, x + .013, y, (z0 + z1) / 2); const n = Math.max(1, Math.round((z1 - z0) / 2.1)), w = (z1 - z0) / n, c = (z0 + z1) / 2, L = z1 - z0; o.box(M.glass, .02, H - .1, L, x, .05, c); for (let i = 0; i <= n; i++) o.box(M.steel, .07, H, .055, x, 0, z0 + i * w); for (const y of [0, H - .06]) o.box(M.steel, .07, .06, L, x, y, c); head(x - .05, z0, x + .05, z1, H); block(x - .05, z0, x + .05, z1); };
+  const H = 2.5, glassX = (x0, x1, z) => { for (const [y, h] of FROST) o.box(M.frost, x1 - x0, h, .004, (x0 + x1) / 2, y, z + .013); const n = Math.max(1, Math.round((x1 - x0) / 2.1)), w = (x1 - x0) / n, c = (x0 + x1) / 2, L = x1 - x0; o.box(M.glass, L, H - .1, .02, c, .05, z); for (let i = 0; i <= n; i++) o.box(M.steel, .055, H, .07, x0 + i * w, 0, z); for (const y of [0, H - .06]) o.box(M.steel, L, .06, .07, c, y, z); head(x0, z - .05, x1, z + .05, H); block(x0, z - .05, x1, z + .05); };
+  const glassZ = (z0, z1, x) => { for (const [y, h] of FROST) o.box(M.frost, .004, h, z1 - z0, x + .013, y, (z0 + z1) / 2); const n = Math.max(1, Math.round((z1 - z0) / 2.1)), w = (z1 - z0) / n, c = (z0 + z1) / 2, L = z1 - z0; o.box(M.glass, .02, H - .1, L, x, .05, c); for (let i = 0; i <= n; i++) o.box(M.steel, .07, H, .055, x, 0, z0 + i * w); for (const y of [0, H - .06]) o.box(M.steel, .07, .06, L, x, y, c); head(x - .05, z0, x + .05, z1, H); block(x - .05, z0, x + .05, z1); };
+  const fr = { slat: M.oak, brass: M.brass, pure: M.white }[look.build] || M.steel, way = look.build && panes(look.build, o, H), glazeX = way ? (x0, x1, z) => { way(x0, x1, z, 0); head(x0, z - .05, x1, z + .05, H); block(x0, z - .05, x1, z + .05); } : glassX, glazeZ = way ? (z0, z1, x) => { way(z0, z1, x, 1); head(x - .05, z0, x + .05, z1, H); block(x - .05, z0, x + .05, z1); } : glassZ;
   // a sliding glass door leaf; dx, dz say which way it slides
-  const leafDoor = (x, z, w, along, dir, gate) => { const g = new THREE.Group(), q = new Batch(), p = q.at(); p.box(M.glass, w, H - .14, .02, 0, .04, 0); for (const [y, h] of FROST) p.box(M.frost, w - .1, h, .004, 0, y, .013); for (const s of [-1, 1]) p.box(M.steel, .05, H - .1, .04, s * (w / 2 - .025), .02, 0); for (const y of [.02, H - .12]) p.box(M.steel, w, .06, .04, 0, y, 0); p.box(M.chrome, .025, .5, .09, -dir * (w / 2 - .1), .85, 0); q.build(g); g.position.set(x, 0, z); if (along === 'z') g.rotation.y = -PI / 2; parent.add(g); doors.push({ g, f, x, z, w, along, dir, k: 0, gate }); };
-  const lintel = (x0, x1, z) => { head(x0, z - .05, x1, z + .05, H); o.box(M.steel, x1 - x0, .06, .07, (x0 + x1) / 2, H - .06, z); leafDoor((x0 + x1) / 2, z + .075, x1 - x0, 'x', -1); }, lintelZ = (z0, z1, x) => { head(x - .05, z0, x + .05, z1, H); o.box(M.steel, .07, .06, z1 - z0, x, H - .06, (z0 + z1) / 2); leafDoor(x + .075, (z0 + z1) / 2, z1 - z0, 'z', -1); };
+  const leafDoor = (x, z, w, along, dir, gate) => { const g = new THREE.Group(), q = new Batch(), p = q.at(); p.box(M.glass, w, H - .14, .02, 0, .04, 0); for (const [y, h] of look.build ? [] : FROST) p.box(M.frost, w - .1, h, .004, 0, y, .013); for (const s of [-1, 1]) p.box(fr, .05, H - .1, .04, s * (w / 2 - .025), .02, 0); for (const y of [.02, H - .12]) p.box(fr, w, .06, .04, 0, y, 0); p.box(M.chrome, .025, .5, .09, -dir * (w / 2 - .1), .85, 0); q.build(g); g.position.set(x, 0, z); if (along === 'z') g.rotation.y = -PI / 2; parent.add(g); doors.push({ g, f, x, z, w, along, dir, k: 0, gate }); };
+  const lintel = (x0, x1, z) => { head(x0, z - .05, x1, z + .05, H); o.box(fr, x1 - x0, .06, .07, (x0 + x1) / 2, H - .06, z); leafDoor((x0 + x1) / 2, z + .075, x1 - x0, 'x', -1); }, lintelZ = (z0, z1, x) => { head(x - .05, z0, x + .05, z1, H); o.box(fr, .07, .06, z1 - z0, x, H - .06, (z0 + z1) / 2); leafDoor(x + .075, (z0 + z1) / 2, z1 - z0, 'z', -1); };
   // main entrance: two wide leaves that swing outwards, opened by the gate keepers
-  const entrance = (x0, x1, z) => { head(x0, z - .05, x1, z + .05, H); const w = (x1 - x0) / 2; o.box(M.steel, x1 - x0, .1, .1, (x0 + x1) / 2, H - .1, z); leafDoor(x0 + w / 2, z + .075, w, 'x', -1, 1); leafDoor(x1 - w / 2, z + .075, w, 'x', 1, 1); };
+  const entrance = (x0, x1, z) => { head(x0, z - .05, x1, z + .05, H); const w = (x1 - x0) / 2; o.box(fr, x1 - x0, .1, .1, (x0 + x1) / 2, H - .1, z); leafDoor(x0 + w / 2, z + .075, w, 'x', -1, 1); leafDoor(x1 - w / 2, z + .075, w, 'x', 1, 1); };
   // solid walls between the rooms: full height, a dark cap on top and a skirting board on both sides
   const T = .18, wallX = (x0, x1, z, mat = M.wall, h = H) => { const c = (x0 + x1) / 2, L = x1 - x0; o.box(mat, L, h, T, c, 0, z); o.box(M.skirt, L + .02, .09, T + .025, c, 0, z); o.box(M.cap, L + .05, .05, T + .05, c, h, z); head(x0, z - T / 2, x1, z + T / 2, h + .04); block(x0, z - T / 2, x1, z + T / 2); };
   const wallZ = (z0, z1, x, mat = M.wall, h = H) => { const c = (z0 + z1) / 2, L = z1 - z0; o.box(mat, T, h, L, x, 0, c); o.box(M.skirt, T + .025, .09, L + .02, x, 0, c); o.box(M.cap, T + .05, .05, L + .05, x, h, c); head(x - T / 2, z0, x + T / 2, z1, h + .04); block(x - T / 2, z0, x + T / 2, z1); };
@@ -98,7 +104,7 @@ function tools(b, parent, f) {
     const g = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(.172, .3), S('face')), led = new THREE.Mesh(new THREE.BoxGeometry(.13, .016, .012), M.lampW); face.position.set(0, 1.45, .0595); led.position.set(0, 1.655, .045); led.userData.noAO = face.userData.noAO = true; g.add(face, led); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); readers.push({ id, f, x, z, g, face, led, t: 0 }); };
 
   /* furniture, each drawn facing +z */
-  const chair = (p, mat = M.chair) => mat === M.leather || mat === M.leatherB ? p.piece('rib' + (mat === M.leather), (k, P) => P.ribChair(k, { high: mat === M.leather }), { leather: mat }) : p.piece('task', (k, P) => P.taskChair(k), { fabChair: mat });
+  const chair = (p, mat = look.id === 'signature' ? M.leatherB : M.chair) => mat === M.leather || mat === M.leatherB ? p.piece('rib' + (mat === M.leather), (k, P) => P.ribChair(k, { high: mat === M.leather }), { leather: mat }) : p.piece('task', (k, P) => P.taskChair(k), { fabChair: mat });
   const bucket = (p, mat = M.cream) => p.piece('tub', (k, P) => P.tub(k), { shell: mat, seat: mat === M.leather ? M.leather : M.linen });
   // a wall display in a thin black frame
   const display = (p, kind, w, h, y) => { p.box(M.dark, w + .07, h + .07, .045, 0, y - .035, .02, { r: .012 }); p.box(S(kind), w, h, .006, 0, y, .042); };
@@ -114,15 +120,15 @@ function tools(b, parent, f) {
   const shelf = (p, w, h, seed, mat = M.walnut) => { const n = Math.round(h / .38); for (let i = 0; i <= n; i++) p.box(mat, w, .03, .3, 0, i * h / n - (i === n ? .03 : 0), 0); for (const s of [-1, 0, 1]) p.box(mat, .03, h, .3, s * (w / 2 - .015), 0, 0); p.box(mat, w, h, .015, 0, 0, -.145); for (let i = 0; i < n; i++) { p.box(M.led, w - .06, .008, .01, 0, (i + 1) * h / n - .04, .12); for (const s of [-1, 1]) if ((i * 3 + s + seed) % 5) books(p.at(s * w / 4, 0, 0, i * h / n + .03), w / 2 - .1, seed + i * 7 + s); else p.cyl(M.white, .05, .07, .16, s * w / 4, i * h / n + .03, 0); } };
   const slats = (p, w, h) => { p.box(M.steel, w, h, .05, 0, 0, 0); for (let i = 0; i < Math.floor(w / .07); i++) p.box(M.oak, .042, h, .034, -w / 2 + .035 + i * .07, 0, .042); };
   const rug = (mat, w, d, x, z) => o.box(mat, w, .016, d, x, .004, z, { r: .007 });
-  const letters = (p, text, w, h, y, z, col = '#ffffff', wt = 700) => { const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * h / w); const x = c.getContext('2d'), paint = (text, logo) => { x.clearRect(0, 0, 2048, c.height); x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; const [lw, lh] = logo ? fitIn(logo, c.height * 1.6, c.height * .94) : [0, 0], gap = logo ? 60 : 0; let f = c.height * .82, tw; do { x.font = `${wt} ${f}px "Anek Bangla",Arial,sans-serif`; f *= .95; } while ((tw = x.measureText(text).width) > 1960 - lw - gap); const l = 1024 - (lw + gap + tw) / 2; if (logo) x.drawImage(logo, l, (c.height - lh) / 2, lw, lh); x.fillText(text, l + lw + gap + tw / 2, c.height * .54); }; if (text) paint(text); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (let i = 0; i < 4; i++) { const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4, color: i === 3 ? 0xffffff : 0x9c968c }); m.userData.tile = 0; p.put(new THREE.PlaneGeometry(w, h), m, 0, y, z + i * .014); } return (text, logo) => { paint(text, logo); t.needsUpdate = true; }; };
+  const letters = (p, text, w, h, y, z, col = '#ffffff', wt = 700) => { const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * h / w); const x = c.getContext('2d'), paint = (text, logo, word) => { x.clearRect(0, 0, 2048, c.height); if (word) { const [w1, h1] = fitIn(logo, 1980, c.height * .8); return x.drawImage(logo, 1024 - w1 / 2, c.height * .98 - h1, w1, h1); } x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; const [lw, lh] = logo ? fitIn(logo, c.height * 1.6, c.height * .94) : [0, 0], gap = logo ? 60 : 0; let f = c.height * .82, tw; do { x.font = `${wt} ${f}px "Anek Latin",Arial,sans-serif`; f *= .95; } while ((tw = x.measureText(text).width) > 1960 - lw - gap); const l = 1024 - (lw + gap + tw) / 2; if (logo) x.drawImage(logo, l, (c.height - lh) / 2, lw, lh); x.fillText(text, l + lw + gap + tw / 2, c.height * .54); }; if (text) paint(text); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (let i = 0; i < 4; i++) { const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4, color: i === 3 ? 0xffffff : 0x9c968c }); m.userData.tile = 0; p.put(new THREE.PlaneGeometry(w, h), m, 0, y, z + i * .014); } return (...a) => { paint(...a); t.needsUpdate = true; }; };
   // a desk with its chair and seat; face=1 looks towards +z
   let dn = 0; const station = (name, x, z, face, kind, room, w) => { const s = face > 0 ? -1 : 1; desk(o.at(x, z, face > 0 ? PI : 0), kind, dn++, w); chair(o.at(x, z + s * .78, face > 0 ? 0 : PI)); seat(name, x, z + s * .7, face > 0 ? 0 : PI, 'type', x + .95, z + s * .95, room, { mon: { x: x + face * .31, y: .75 + .18 + .174, z: z + face * .2 , ry: (face > 0 ? PI : 0) + .13 }, cup: [x + face * .52, z + s * .06], kz: s * .14, deskZ: z }); block(x - .85, z - .42, x + .85, z + .42, .02); block(x - .28, z + s * .5, x + .28, z + s * 1.05, 0); };
 
   /* outer walls: permanent base plus an upper part that folds away */
-  const base = (x0, z0, x1, z1) => { const w = Math.max(.18, x1 - x0), d = Math.max(.18, z1 - z0); o.box(M.wall, w, .9, d, (x0 + x1) / 2, 0, (z0 + z1) / 2); o.box(M.cap, w + .05, .05, d + .05, (x0 + x1) / 2, .9, (z0 + z1) / 2); block(x0, z0, x1, z1, .1); };
+  const base = (x0, z0, x1, z1) => { const w = Math.max(.18, x1 - x0), d = Math.max(.18, z1 - z0); o.box(look.id === 'loft' ? M.brick : M.wall, w, .9, d, (x0 + x1) / 2, 0, (z0 + z1) / 2); o.box(M.cap, w + .05, .05, d + .05, (x0 + x1) / 2, .9, (z0 + z1) / 2); block(x0, z0, x1, z1, .1); };
   const up = (nx, nz, px, pz, fn) => { const g = new THREE.Group(), B = new Batch(f); g.position.y = .95; fn(B.at()); B.build(g); for (const m of g.children) m.userData.fold = new THREE.Matrix4().makeTranslation(0, .95 + f * FH, 0); parent.add(g); outer.push({ g, f, n: new THREE.Vector3(nx, 0, nz), p: new THREE.Vector3(px, 0, pz), s: 1 }); };
-  const windows = (p, x, z1) => { const n = Math.round(z1 / 1.6), w = z1 / n; p.box(M.glass, .02, 1.85, z1, x, 0, z1 / 2); for (let i = 0; i <= n; i++) p.box(M.steel, .08, 1.9, .06, x, 0, i * w); p.box(M.steel, .1, .07, z1, x, 1.88, z1 / 2); };
-  const windowsX = (p, z, x1) => { const n = Math.round(x1 / 1.6), w = x1 / n; p.box(M.glass, x1, 1.85, .02, x1 / 2, 0, z); for (let i = 0; i <= n; i++) p.box(M.steel, .06, 1.9, .08, i * w, 0, z); p.box(M.steel, x1, .07, .1, x1 / 2, 1.88, z); };
+  const windows = (p, x, z1) => { if (look.build) return panes(look.build, p, 1.95, 1)(0, z1, x, 1); const n = Math.round(z1 / 1.6), w = z1 / n; p.box(M.glass, .02, 1.85, z1, x, 0, z1 / 2); for (let i = 0; i <= n; i++) p.box(M.steel, .08, 1.9, .06, x, 0, i * w); p.box(M.steel, .1, .07, z1, x, 1.88, z1 / 2); };
+  const windowsX = (p, z, x1) => { if (look.build) return panes(look.build, p, 1.95, 1)(0, x1, z, 0); const n = Math.round(x1 / 1.6), w = x1 / n; p.box(M.glass, x1, 1.85, .02, x1 / 2, 0, z); for (let i = 0; i <= n; i++) p.box(M.steel, .06, 1.9, .08, i * w, 0, z); p.box(M.steel, x1, .07, .1, x1 / 2, 1.88, z); };
   // the lift: a shaft with sliding doors that open when somebody is near
   const lift = () => { const { x } = LIFT; for (const s of [-1, 1]) o.box(M.greyWall, .12, 2.6, 1.4, x + s * .86, 0, .75); o.box(M.greyWall, 1.84, .5, .12, x, 2.1, 1.42); o.box(M.greyWall, 1.84, 2.6, .1, x, 0, .08); for (const s of [-1, 1]) o.box(M.greyWall, .32, 2.1, .12, x + s * .7, 0, 1.42); o.box(M.capL, 1.9, .06, 1.5, x, 2.6, .76); o.box(M.led, .8, .03, .5, x, 2.05, .75); o.box(M.steel, 1.1, .02, .16, x, 0, 1.42); o.box(M.dark, .34, .16, .02, x, 2.26, 1.49, { r: .01 }); o.box(M.glow, .1, .08, .01, x, 2.3, 1.503); o.box(M.dark, .09, .2, .02, x + .7, 1.05, 1.49, { r: .01 }); o.box(M.glow, .035, .035, .01, x + .7, 1.16, 1.503);
     const g = new THREE.Group(), l = [-1, 1].map(s => { const q = new Batch(), d = new THREE.Group(); q.at().box(M.chrome, .53, 2.08, .04, 0, .01, 0); q.build(d); d.position.set(x + s * .27, 0, 1.4); d.userData.s = s; g.add(d); return d; }); parent.add(g); lifts[f] = { l, k: 0 }; block(x - .92, 0, x + .92, 1.45, .02); };
@@ -154,7 +160,10 @@ function deck({ o, b, seat, plant }) {
   [10.1, 19.5].forEach(box); for (const [x, z, k, s] of [[36.65, 7.75, 'palm', 1.15], [36.65, 22.2, 'palm', 1.2], [36.6, 13.3, 'ficus', 1], [36.6, 16.5, 'snake', 1]]) { plant(o.at(x, z), s, x * 3 + z | 0, k, k === 'snake' ? M.white : M.potDark); block(x - .25, z - .25, x + .25, z + .25, .02); }
 }
 const lampTall = (o, x, z) => { o.cyl(M.steel, .15, .16, .025, x, 0, z, { n: 32 }); o.cyl(M.brass, .012, .012, 1.5, x, .02, z); o.cyl(M.shade, .13, .19, .26, x, 1.42, z, { n: 36 }); block(x - .18, z - .18, x + .18, z + .18, 0); };
-export function buildOffice(scene) {
+let house = null;
+export function buildOffice(root, id) {
+  look = lookOf(id); dress(look.id); if (house) { wipe(house); for (const l of [outer, doors, readers, crowns]) for (let i = l.length; i--;) if (!l[i].f) l.splice(i, 1); for (const k in seats) if (!seats[k].f) delete seats[k]; heads[0] = []; grids[0].fill(0); for (const p of house.userData.signs) brand.signs.delete(p); }
+  const signs = new Set(brand.signs), scene = house = new THREE.Group(); root.add(scene);
   use(0); const b = new Batch(0), { o, seat, display, H, glazeX, glazeZ, lintel, lintelZ, wallX, wallZ, chair, bucket, monitor, lamp, desk, plant, bed, bedZ, sofa, books, shelf, slats, rug, letters, station, base, up, windows, windowsX, lift, entrance, reader, as } = tools(b, scene, 0), verandah = () => deck({ o, b, seat, plant });
 
   block(-10, 25.4, 20.8, 28.3, 0); block(25.8, 25.4, 46, 28.3, 0); // flower strips outside
@@ -171,8 +180,8 @@ export function buildOffice(scene) {
   b.fur = 1;
   /* Software Development: three rows, planter dividers */
   glazeZ(6, 8, 9.6); lintelZ(8, 9.4, 9.6); glazeZ(9.4, 11.1, 9.6); wallZ(11.1, 15.9, 9.6); glazeZ(15.9, 17.6, 9.6); lintelZ(17.6, 19, 9.6); wallZ(19, 22.6, 9.6); reader('dev', 9.7, 9.56, PI / 2); reader('dev2', 9.72, 19.16, PI / 2); glazeX(0, 9.6, 22.6); wallX(0, 9.6, 5.8);
-  [[1.9, 9, 1], [4.7, 9, 1], [7.4, 9, 1], [1.9, 13.4, -1], [4.7, 13.4, -1], [7.4, 13.4, -1], [1.9, 18.6, 1], [4.7, 18.6, 1], [7.4, 18.6, 1]].forEach(([x, z, f], i) => station('dev' + i, x, z, f, ['code', 'code', 'doc'][i % 3], 'dev'));
-  bed(.6, 7.9, 11.05, .42, .5, 11); bed(.6, 7.9, 16.1, .42, .5, 12); plant(o.at(.7, 21.9), 1.1, 43); block(.4, 21.6, 1, 22.2, .02); 
+  DESKS(look.desks).dev.forEach(([x, z, f], i) => station('dev' + i, x, z, f, ['code', 'code', 'doc'][i % 3], 'dev'));
+  corner('dev', { o, b, block, plant, bed, bucket, shelf, rug, books }); plant(o.at(.7, 21.9), 1.1, 43); block(.4, 21.6, 1, 22.2, .02); 
   { const p = o.at(4.7, 5.88); painting(p.at(3.2, .02), 2, 1.05, .95); for (const [x, c] of [[-3.55, '#2f6f73'], [-2.65, '#c98b4b']]) p.at(x, .02, PI, 1.5).piece('pic' + c, (k, P) => P.picture(k, .62, .82, 'walnut')); p.box(M.dark, 3, 1.35, .05, 0, .75, .02, { r: .02 }); p.box(S('board'), 2.92, 1.27, .01, 0, .79, .05); p.box(M.led, 9.2, .03, .03, .1, 2.24, .02); }
 
   /* IT and robot bay */
@@ -195,8 +204,8 @@ export function buildOffice(scene) {
  
 
   /* Sales and Marketing: open desks with plants between */
-  [[19.8, 7.2, 1], [22.8, 7.2, -1], [25.8, 7.2, 1], [19.8, 10.7, -1], [22.8, 10.7, 1], [25.8, 10.7, -1]].forEach(([x, z, f], i) => station('desk' + i, x, z, f, ['chart', 'doc', 'dash'][i % 3], 'work', 1.8));
-  for (const [x, z, k] of [[24.3, 10.7, 'leaf']]) { plant(o.at(x, z), .8, x * 3 | 0, k); block(x - .2, z - .2, x + .2, z + .2, .02); }
+  DESKS(look.desks).work.forEach(([x, z, f], i) => station('desk' + i, x, z, f, ['chart', 'doc', 'dash'][i % 3], 'work', 1.8));
+  corner('work', { o, b, block, plant, bed, bucket, shelf, rug, books }); for (const [x, z, k] of DESKS(look.desks).tight ? [] : [[24.3, 10.7, 'leaf']]) { plant(o.at(x, z), .8, x * 3 | 0, k); block(x - .2, z - .2, x + .2, z + .2, .02); }
 
   /* Meeting room */
   wallZ(0, 4.7, 24.8, M.espresso); wallZ(0, 4.7, 31.4, M.espresso); painting(o.at(24.91, 2.7, PI / 2), 2, 1, 1.05); slats(o.at(31.3, 2.45, -PI / 2), 4.3, 2.66); o.at(28.1, .16, PI, 1.06).piece('bar', (k, P) => P.videoBar(k)); glazeX(24.8, 28.9, 4.7); lintel(28.9, 30.2, 4.7); glazeX(30.2, 31.4, 4.7); reader('meet', 30.36, 4.8, 0); rug(M.rugDark, 5.2, 3.7, 28.1, 2.45);
@@ -224,7 +233,7 @@ export function buildOffice(scene) {
   bed(11.6, 19.2, 21.5, 1.3, .3, 31); bed(11.6, 19.2, 21.15, .5, .34, 32); 
 
   /* Reception */
-  { const p = o.at(23.5, 13.6); as(0, () => p.box(M.greyWall, 6.4, 2.75, .5, 0, 0, -.12, { r: .02 }))(); slats(p.at(0, .15), 5.5, 2.45); p.box(M.led, 5.6, .05, .06, 0, 2.5, .18); { const sign = letters(p, '', 4.1, .86, 1.5, .25); brand.add(b => sign(b.name, b.logo)); } clockBoard(p.at(0, .24), 4.2, .36, 2.02); block(20.3, 13.2, 26.7, 13.95); }
+  { const p = o.at(23.5, 13.6); as(0, () => p.box(M.greyWall, 6.4, 2.75, .5, 0, 0, -.12, { r: .02 }))(); slats(p.at(0, .15), 5.5, 2.45); p.box(M.led, 5.6, .05, .06, 0, 2.5, .18); { const sign = letters(p, '', 4.1, .86, 1.5, .25); brand.add(b => sign(b.name, b.logo, b.word)); } clockBoard(p.at(0, .24), 4.2, .36, 2.02); block(20.3, 13.2, 26.7, 13.95); }
   // the touch table in the hall, with the whole office at a glance
   { const p = o.at(26.1, 18.1, PI / 2); p.piece('touch', (k, P) => P.touchTable(k, .76, 1.34)); p.box(S('touch'), 1.29, .003, .71, 0, .9015, 0, { ry: -PI / 2 }); block(25.45, 17.65, 26.75, 18.55, .06); }
   /* what makes the rooms lived in: pictures, sideboards, a corner to sit together, bins, clocks */
@@ -235,7 +244,7 @@ export function buildOffice(scene) {
     // software: a corner to sit together, a printer, pictures over the glass
     rug(M.rugWarm, 3.6, 2.3, 2.6, 21.2); sofa(o.at(2.6, 22.05, PI), 1.9, M.sofaBlue); block(1.6, 21.6, 3.6, 22.5, .02); for (const [x, a] of [[1.2, .9], [4.1, -.9]]) { bucket(o.at(x, 20.8, a), M.linen); block(x - .3, 20.5, x + .3, 21.1, 0); } o.at(2.6, 20.95).piece('low', (k, P) => P.roundTable(k, .4, .4, 'oak', 'blackM')); o.at(2.5, 20.9, .4, .4).piece('book1', (k, P) => P.notebook(k, '#8c3b2e')); o.cyl(M.white, .035, .03, .08, 2.8, .4, 21.1); block(2.2, 20.6, 3, 21.35, 0);
     { const p = board(6.4, 22.25, PI, 2, .78); p.at(.6, 0, PI, .78).piece('mfpS', (k, P) => P.printerMfp(k, .5, .42, .42)); books(p.at(-.55, 0, 0, .78), .7, 4); plant(p.at(.05, 0, 0, .78), .3, 8, 'snake'); } pic(9.49, 1.55, 12.2, -PI / 2); pic(9.49, 1.55, 13.5, -PI / 2, .82, .62); pic(9.49, 1.55, 14.8, -PI / 2);
-    for (const [x, z] of [[3.3, 9.3], [6.05, 13.1], [3.3, 18.9], [6.05, 18.9], [21.3, 7.5], [24.3, 7.1], [32, 9.9]]) bin(x, z);
+    for (const [x, z] of DESKS(look.desks).tight ? [[32, 9.9]] : [[3.3, 9.3], [6.05, 13.1], [3.3, 18.9], [6.05, 18.9], [21.3, 7.5], [24.3, 7.1], [32, 9.9]]) bin(x, z);
     // people: files along the wall, a rug, pictures
     { const p = board(17.05, 1.9, -PI / 2, 2.4, .95, .44); books(p.at(-.7, 0, 0, .95), .9, 2); books(p.at(.35, 0, 0, .95), .8, 6); plant(p.at(.98, 0, 0, .95), .3, 7, 'snake'); } rug(M.rugDark, 3.2, 2.6, 13.6, 3); pic(11.72, 1.6, 1.6, PI / 2); pic(11.72, 1.6, 2.7, PI / 2); plant(o.at(12.1, .5), .9, 6, 'ficus'); block(11.8, .2, 12.4, .8, .02);
     // finance: a rug, pictures, a sideboard with the files; the same wall seen from the hall
@@ -248,7 +257,7 @@ export function buildOffice(scene) {
   }
   // welcome carpet with a leaf
   rug(M.rugDark, 2.6, 4.2, DOOR, 20.3);
-  for (let i = 0; i < 17; i++) { const a = (i - 8) / 8 * .95, x = 23.5 + Math.sin(a) * 2.9, z = 13.35 + Math.cos(a) * 2.9; o.box(M.gloss, .36, 1.02, .12, x, 0, z, { ry: a }); o.box(M.gloss, .4, .05, .44, x - Math.sin(a) * .12, 1.02, z - Math.cos(a) * .12, { ry: a }); o.box(M.oak, .36, .035, .5, x - Math.sin(a) * .36, .72, z - Math.cos(a) * .36, { ry: a }); o.box(M.led, .36, .03, .02, x + Math.sin(a) * .07, .06, z + Math.cos(a) * .07, { ry: a }); block(x - .2, z - .3, x + .2, z + .15, .02); }
+  if (look.counter) counter(look.counter, { o, block }); else for (let i = 0; i < 17; i++) { const a = (i - 8) / 8 * .95, x = 23.5 + Math.sin(a) * 2.9, z = 13.35 + Math.cos(a) * 2.9; o.box(M.gloss, .36, 1.02, .12, x, 0, z, { ry: a }); o.box(M.gloss, .4, .05, .44, x - Math.sin(a) * .12, 1.02, z - Math.cos(a) * .12, { ry: a }); o.box(M.oak, .36, .035, .5, x - Math.sin(a) * .36, .72, z - Math.cos(a) * .36, { ry: a }); o.box(M.led, .36, .03, .02, x + Math.sin(a) * .07, .06, z + Math.cos(a) * .07, { ry: a }); block(x - .2, z - .3, x + .2, z + .15, .02); }
   monitor(o.at(22.7, 15.75, PI + .3, .75), 'sheet', .5); monitor(o.at(24.4, 15.75, PI - .3, .75), 'dash', .5); seat('recepA', 22.7, 15.02, -.12, 'type', 22.7, 14.1, 'recep'); seat('recepB', 24.4, 15.02, .12, 'type', 24.4, 14.1, 'recep'); seat('recep', 21.2, 18.4, .5, 'greet', 21.2, 18.4, 'recep'); seat('gateA', DOOR - 1.72, 23.5, .12, 'stand', DOOR - 1.72, 24, 'recep'); seat('gateB', DOOR + 1.72, 23.5, -.12, 'stand', DOOR + 1.72, 24, 'recep');
   for (const [x, z, k, n] of [[26.7, 15.2, 'leaf', 83], [20.2, 15.2, 'leaf', 84]]) { plant(o.at(x, z), .9, n, k, n > 84 ? M.white : M.potDark); block(x - .3, z - .3, x + .3, z + .3, .02); }
   { const p = o.at(25.4, 20.2, -.35); p.box(M.dark, .5, .03, .36, 0, 0, 0, { r: .012 }); p.box(M.white, .2, 1, .1, 0, .02, -.02, { r: .03 }); p.box(M.dark, .54, .84, .05, 0, .82, .06, { r: .02, rx: -.25 }); p.box(screen('welcome', 300, 480), .5, .8, .006, 0, .834, .09, { rx: -.25 }); block(25.1, 19.9, 25.7, 20.5, .02); }
@@ -261,11 +270,11 @@ export function buildOffice(scene) {
   lift();
   { const p = o.at(PUNCH.rx, PUNCH.z, PI / 2); p.box(M.dark, .34, .03, .3, 0, 0, 0, { r: .012 }); p.box(M.chrome, .08, 1.02, .06, 0, .03, 0, { r: .02 }); p.box(M.white, .3, .42, .06, 0, 1, .02, { r: .025, rx: -.22 }); p.box(screen('punch', 256, 340), .25, .33, .006, 0, 1.045, .056, { rx: -.22 }); block(PUNCH.rx - .2, PUNCH.z - .2, PUNCH.rx + .2, PUNCH.z + .2, .02); }
 
-  verandah(); b.fur = 0;
+  verandah(); b.fur = 0; yard({ o, b, block, plant, rng, leaf }); if (look.crown) crowns.push({ g: crown(scene, 0), f: 0 });
   tall[0] = [[11.6, 12.6, 19.2, 13], [20.3, 13.2, 26.7, 13.9], [29.4, 15.4, 29.7, 18.6], [.2, .2, 1.3, 3.3], [31.7, 0, 35.6, .45], [35.55, 1.8, 36, 4.2], [17.7, 0, 18.5, .8], [23.5, 0, 24.3, .8]];
   b.build(scene);
 
-  ground = grids[0].slice();
+  ground = grids[0].slice(); house.userData.signs = [...brand.signs].filter(p => !signs.has(p)); if (loungeGroup) { wipe(loungeGroup); loungeGroup = null; }
 }
 
 const wipe = g => { g.removeFromParent(); g.traverse(m => { m.geometry?.dispose(); const q = m.material; if (q?.isMeshBasicMaterial && q.map?.isCanvasTexture && !Object.values(scr).includes(q)) { q.map.dispose(); q.dispose(); } }); };
@@ -305,8 +314,28 @@ function tenderWall(o, x0, x1, zd, back, shelf) {
   const c = (x0 + x1) / 2, p = o.at(c - (x1 - x0) / 4 - .5, back ? zd - .09 : zd + .09, back ? PI : 0); p.box(M.dark, 3.4, 1.5, .05, 0, .75, 0, { r: .02 }); p.box(S('board'), 3.3, 1.4, .01, 0, .8, .03);
   const q = o.at(x1 - 1.4, back ? .35 : 22.75, back ? 0 : PI); q.box(M.walnut, 1.9, .04, .4, 0, .9, 0); q.box(M.white, 1.9, .9, .4, 0, 0, 0, { r: .01 }); for (let i = 0; i < 9; i++) q.box([M.teal, M.coral, M.paper, M.bookA][i % 4], .14, .3, .28, -.78 + i * .19, .94, 0, { r: .01 });
 }
+// The rooms of the business floor: a live wall screen and the furniture that belongs to the work.
+const KITS = [[/^account/i, 'books'], [/payroll/i, 'wages'], [/\berp\b/i, 'erp'], [/^marketing/i, 'market']];
+function workWall(o, x0, x1, zd, back, kind, letters) {
+  const c = (x0 + x1) / 2, p = o.at(c - (x1 - x0) / 4 - .5 + (back ? .9 : 0), back ? .14 : zd + .09); p.box(M.dark, 3.4, 1.5, .05, 0, .75 + (back ? .3 : 0), 0, { r: .02 }); if (back) p.at(0, 0, 0, .3).box(S(kind), 3.3, 1.4, .01, 0, .8, .03); else p.box(S(kind), 3.3, 1.4, .01, 0, .8, .03);
+  const q = o.at(x1 - 1.4, back ? .35 : 22.75, back ? 0 : PI), bind = (n, y, x = 0, l = [M.teal, M.bookA, M.paper, M.coral]) => { for (let i = 0; i < n; i++) q.box(l[i % l.length], .1, .3, .26, x - n * .06 + i * .125, y, 0, { r: .01 }); };
+  if (kind === 'books') { for (const y of [0, .45, .9, 1.35]) { q.box(M.walnut, 1.3, .03, .32, -.3, y, 0); if (y < 1.3) bind(9, y + .03, -.3); } for (const s of [-.95, .35]) q.box(M.walnut, .03, 1.38, .32, s, 0, 0); q.box(M.dark, .55, .75, .5, .72, 0, .05, { r: .02 }); q.box(M.steel, .47, .67, .02, .72, .04, .31, { r: .01 }); q.cyl(M.chrome, .07, .07, .03, .72, .4, .33, { n: 24, rx: PI / 2 }); }
+  else if (kind === 'wages') { for (let i = 0; i < 4; i++) { q.box(M.white, .46, 1.32, .46, -.75 + i * .5, 0, 0, { r: .012 }); for (let k = 0; k < 4; k++) { q.box(M.linen, .42, .29, .015, -.75 + i * .5, .03 + k * .32, .236, { r: .006 }); q.box(M.steel, .14, .018, .02, -.75 + i * .5, .22 + k * .32, .25); } } bind(7, 1.33, -.4); }
+  else if (kind === 'erp') { for (let i = 0; i < 3; i++) { q.box(M.dark, .62, 1.95, .6, -.7 + i * .68, 0, .05, { r: .015 }); q.box(M.glass, .54, 1.8, .012, -.7 + i * .68, .08, .36); for (let k = 0; k < 9; k++) q.box(k % 3 === i ? M.glow : M.led, .4 - (k * 7 + i * 3) % 4 * .07, .012, .006, -.72 + i * .68, .2 + k * .19, .352); } }
+  else { for (let i = 0; i < 3; i++) { q.box(M.oak, .56, .8, .03, -.7 + i * .7, 1.05, -.1, { r: .01 }); q.box([M.teal, M.mustard, M.coral][i], .5, .74, .01, -.7 + i * .7, 1.08, -.08); q.box(M.white, .3, .05, .006, -.76 + i * .7, 1.18, -.072); q.cyl(M.white, .11, .11, .006, -.62 + i * .7, 1.52, -.072, { n: 28, rx: PI / 2 }); } q.box(M.oak, 2, .04, .4, 0, .78, .02); for (const s of [-1, 1]) q.box(M.oak, .04, .78, .38, s * .97, 0, .02); bind(4, .82, .6); q.cyl(M.chrome, .012, .02, .5, -.5, .82, .02); q.box(M.dark, .16, .1, .1, -.5, 1.3, .04, { r: .02 }); }
+  block(x1 - 2.6, back ? 0 : 22.3, x1 - .3, back ? .75 : 23, .02);
+}
+// The CTO's own room: a large desk in front of a screen wall, three desks for the people who work with them, and a corner to sit down.
+function office(o, { s, c, x0, x1, back, station, chair, seat, sofa, shelf, rug, bucket }) {
+  const z0 = back ? .35 : 12.78, cx = back ? c : x0 + 2.95, W0 = back ? 6.6 : 4.9, p = o.at(cx, z0), Z = d => z0 + d;
+  p.box(M.espresso, W0, 2.5, .12, 0, 0, -.08); p.box(M.dark, 3.5, 1.6, .05, 0, .82, .01, { r: .02 }); p.box(S('tech'), 3.4, 1.48, .01, 0, .88, .042); p.box(M.led, W0 - .2, .03, .03, 0, 2.42, .01); if (back) for (const q of [-2.6, 2.6]) shelf(p.at(q, .14), 1.2, 2.2, q > 0 ? 4 : 9, M.espresso); block(cx - W0 / 2, z0 - .3, cx + W0 / 2, Z(.45), .02);
+  rug(M.rugWarm, 4.2, 3.2, cx, Z(2.6)); const D = o.at(cx, Z(2.35)); D.piece('exec', (k, P) => P.execDesk(k, 2.3, 1, .76)); D.at(0, -.24, PI, .76).piece('laptop', (k, P) => P.laptop(k)); D.box(S('code'), .29, .19, .003, 0, .782, -.099, { rx: .32, ry: PI }); D.at(.62, -.3, PI, .76).piece('pens', (k, P) => P.penPot(k)); D.at(.62, -.02, PI + .2, .76).piece('papers1', (k, P) => P.papers(k, 3, 3));
+  chair(o.at(cx, Z(1.4)), M.leather); seat(`${s.id}-0`, cx, Z(1.47), 0, 'type', cx + 1.35, Z(1.35), s.id, { cup: [cx - .55, Z(2.2)], kz: -.3, deskZ: Z(2.35) }); for (const q of [-.6, .6]) chair(o.at(cx + q, Z(3.6), PI), M.leather); block(cx - 1.2, Z(1.1), cx + 1.2, Z(3.9), 0);
+  for (const [i, x, d] of [[1, x1 - 1.6, 2.9], [2, x1 - 1.6, 6.3], [3, x1 - 4.2, 6.3]]) station(`${s.id}-${i}`, x, Z(d), 1, ['dash', 'code', 'doc'][i - 1], s.id);
+  rug(M.rugDark, 2.6, 2.6, x0 + 1.7, Z(7.2)); sofa(o.at(x0 + .75, Z(7.2), PI / 2), 1.9, M.sofaDark); block(x0 + .3, Z(6.2), x0 + 1.25, Z(8.2), .02); o.cyl(M.oak, .36, .36, .03, x0 + 1.95, .4, Z(7.2), { n: 30 }); o.cyl(M.dark, .025, .025, .4, x0 + 1.95, 0, Z(7.2)); block(x0 + 1.6, Z(6.84), x0 + 2.3, Z(7.56), .02);
+}
 export function buildUpper(scene, list) {
-  while (uppers.length) wipe(uppers.pop()); for (const l of [outer, doors, readers]) for (let i = l.length; i--;) if (l[i].f) l.splice(i, 1); for (let i = ROOMS.length; i--;) if (ROOMS[i].f) ROOMS.splice(i, 1); for (const k in seats) if (seats[k].f) delete seats[k]; grids.length = 1; lifts.length = 1;
+  while (uppers.length) wipe(uppers.pop()); for (const l of [outer, doors, readers, crowns]) for (let i = l.length; i--;) if (l[i].f) l.splice(i, 1); for (let i = ROOMS.length; i--;) if (ROOMS[i].f) ROOMS.splice(i, 1); for (const k in seats) if (seats[k].f) delete seats[k]; grids.length = 1; lifts.length = 1;
   list.forEach((fl, i) => {
     const f = i + 1, g = new THREE.Group(), b = new Batch(f); heads[f] = []; tall[f] = []; use(f); g.position.y = f * FH; const { o, seat, H, glazeX, glazeZ, lintel, wallZ, wallX, chair, bucket, plant, bed, sofa, shelf, rug, letters, station, base, up, windows, windowsX, lift, slats, books, monitor, reader } = tools(b, g, f);
     o.box(M.plinth, W + .5, .3, D + .4, W / 2, -.33, D / 2, { r: .03 }); o.box(M.tile, W, .04, D, W / 2, -.04, D / 2); o.box(M.led, W + .3, .03, .02, W / 2, -.2, D + .21);
@@ -318,9 +347,10 @@ export function buildUpper(scene, list) {
       glazeX(x0, c - .8, zd); lintel(c - .8, c + .8, zd); glazeX(c + .8, x1, zd); if (s.dept) reader(s.id, c + .98, zd + (back ? .1 : -.1), back ? 0 : PI); if (s.dept || s.kind === 'meet') o.box([M.carpetSage, M.oakFloor, M.carpetWarm][k % 3], w - .2, .012, z1 - z0 - .2, c, 0, (z0 + z1) / 2);
       if (s.dept) { o.box(M.espresso, 3, .42, .06, c, H, zd, { r: .02 }); for (const q of [1, -1]) letters(o.at(c, zd + q * .045, q > 0 ? 0 : PI), s.name[0], 2.8, .4, H + .21, 0); }
       b.fur = 1; const pots = l => l.forEach(([x, z, kind], q) => { plant(o.at(x, z), .85, k * 7 + q + f * 3, kind, q % 2 ? M.white : M.potDark); block(x - .28, z - .28, x + .28, z + .28, .02); });
-      if (s.dept) {
-        const gap = (w - .5) / n, zs = back ? [2, 4.9, 7.8] : [3.3, 6.2, 9].map(z => z + 12.6); let q = 0; for (const z of zs) for (let i = 0; i < n; i++) station(`${s.id}-${q}`, x0 + .25 + gap * (i + .5), z, 1, ['code', 'chart', 'doc', 'sheet', 'dash'][(q++ + k) % 5], s.id);
-        pots([[x0 + .5, back ? 9.4 : 13.2, 'leaf']]); if (/tender|টেন্ডার/i.test(s.name.join(' '))) tenderWall(o, x0, x1, zd, back, shelf);
+      if (s.dept && isOffice(s.name[0])) { office(o, { s, c, x0, x1, back, station, chair, seat, sofa, shelf, rug, bucket }); pots([[x1 - .5, back ? 9.4 : 13.2, 'leaf']]); }
+      else if (s.dept) {
+        const gap = (w - .5) / n, zs = back ? [2, 4.9, 7.8] : [3.3, 6.2, 9].map(z => z + 12.6); let q = 0; const isl = DESKS(look.desks).tight; for (const [z, face] of isl ? [[zs[0] + .7, 1], [zs[0] + 1.52, -1], [zs[2] - .2, 1]] : zs.map(z => [z, 1])) for (let i = 0; i < n; i++) station(`${s.id}-${q}`, isl ? c - n * .87 + 1.74 * (i + .5) : x0 + .25 + gap * (i + .5), z, face, ['code', 'chart', 'doc', 'sheet', 'dash'][(q++ + k) % 5], s.id);
+        pots([[x0 + .5, back ? 9.4 : 13.2, 'leaf']]); if (/tender|টেন্ডার/i.test(s.name.join(' '))) tenderWall(o, x0, x1, zd, back, shelf); const kit = KITS.find(q => q[0].test(s.name[0])); if (kit) workWall(o, x0, x1, zd, back, kit[1], letters);
       } else {
         const m = s.kind, y = back ? 0 : 12.6; pots([[x0 + .6, y + 9.2, 'leaf']]); if (i || k !== 4) bed(x0 + 1.4, x1 - 1.4, back ? .45 : 22.5, .5, .4, k + f * 7);
         if (m === 'xp') experience(o, { c, y, x0, x1, monitor, bucket, rug, letters });
@@ -330,7 +360,7 @@ export function buildUpper(scene, list) {
         else { for (const [q, z] of [[-1, 3], [1, 3], [-1, 6.6], [1, 6.6]]) { const x = c + q * 1.9; o.at(x, y + z).piece('cafe5', (k, P) => P.roundTable(k, .5, .74, 'marbleT', 'brass'), { marbleT: M.stoneTop }); for (const e of [-1, 1]) bucket(o.at(x + e * .85, y + z, -e * PI / 2), M.linen); block(x - 1.1, y + z - .6, x + 1.1, y + z + .6, 0); } }
       }
     });
-    b.fur = 0; if (!i) balcony(o, b, 0); b.build(g); scene.add(g); uppers.push(g);
+    b.fur = 0; if (look.crown) crowns.push({ g: crown(g, f), f }); if (!i) balcony(o, b, 0); b.build(g); scene.add(g); uppers.push(g);
   });
   if (terrace) { wipe(terrace); terrace = null; } if (!list.length) { terrace = new THREE.Group(); const b = new Batch(); balcony(b.at(), b, 0); b.build(terrace); scene.add(terrace); }
   return uppers;

@@ -1,7 +1,7 @@
 // What visitors and the people they meet say: [speaker (0 the visitor, 1 the other), English, Bangla].
 const first = v => v.name.split(' ')[0];
 export const ARRIVE = (v, host) => [
-  [1, 'Welcome to Navigate Group Canada. How can I help you?', 'নেভিগেট গ্রুপ কানাডায় স্বাগতম। কীভাবে সাহায্য করতে পারি?'],
+  [1, 'Welcome to Navigate Group. How can I help you?', 'নেভিগেট গ্রুপ কানাডায় স্বাগতম। কীভাবে সাহায্য করতে পারি?'],
   v.why === 'delivery' ? [0, `Hello, I have a delivery for ${host}.`, `হ্যালো, ${host}-এর জন্য একটা ডেলিভারি আছে।`] : v.why === 'interview' ? [0, `Hello, I am ${v.name}. I have an interview with ${host}.`, `হ্যালো, আমি ${v.name}। ${host}-এর কাছে আমার ইন্টারভিউ আছে।`] : [0, `Hello, I am ${v.name}${v.company ? ` from ${v.company}` : ''}. I am here to see ${host}.`, `হ্যালো, আমি ${v.name}${v.company ? `, ${v.company} থেকে` : ''}। ${host}-এর সাথে দেখা করতে এসেছি।`],
   [1, `Thank you, ${first(v)}. Here is your visitor badge.`, `ধন্যবাদ, ${first(v)}। এই নিন আপনার ভিজিটর ব্যাজ।`],
   [1, `Please take a seat in the lounge. I will tell ${host}.`, `লাউঞ্জে একটু বসুন। আমি ${host}-কে জানাচ্ছি।`],

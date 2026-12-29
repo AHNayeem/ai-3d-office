@@ -58,11 +58,13 @@ export class Field {
     this.floor = f; F.fY.value = f * FH; const id = f + '|' + key, got = this.done.get(f); if (got?.id === id) return this.use(got); F.fOn.value = got ? 1 : 0; if (got) this.use(got); this.want = { id, f }; if (this.busy === id) return; this.busy = id;
     const v = await this.work({ id, parts: this.parts(root, f), lamps }); if (this.busy === id) this.busy = null; if (!v) return; const o = this.keep(f, id, v); if (this.floor === f) { this.use(o); this.onReady?.(f); }
   }
+  // The rooms were built anew: forget the light, and what still waits in the line to be worked out.
+  reset() { for (const o of this.done.values()) for (const t of o.t) t.dispose(); this.done.clear(); this.busy = null; this.ahead?.clear(); this.w?.terminate(); this.w = null; this.line = null; this.turn = (this.turn || 0) + 1; F.fOn.value = 0; }
   keep(f, id, v) { const old = this.done.get(f); if (old) for (const t of old.t) t.dispose(); const t = [v.da, v.db, v.la, v.lb].map(tex3), o = { id, t, ms: v.ms }; for (const x of t) this.r.initTexture(x); this.done.set(f, o); return o; }
   use(o) { [F.fDA.value, F.fDB.value, F.fLA.value, F.fLB.value] = o.t; F.fOn.value = 1; }
   // The other floors are worked out beforehand, one after the other, so that a change of floor never waits.
   async prep(root, f, key, lamps) { const id = f + '|' + key; if (this.done.get(f)?.id === id || (this.ahead ||= new Set()).has(id)) return; this.ahead.add(id); const v = await this.work({ id, parts: this.parts(root, f), lamps }); this.ahead.delete(id); if (v) this.keep(f, id, v); }
-  work(job) { return this.line = (this.line || Promise.resolve()).then(() => this.one(job)); }
+  work(job) { const n = this.turn; return this.line = (this.line || Promise.resolve()).then(() => n === this.turn ? this.one(job) : null).then(v => n === this.turn ? v : null); }
   one(job) {
     return new Promise(ok => {
       const here = () => { const g = bake(job), t0 = performance.now(), go = () => { const t = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t < 7); if (r.done) ok({ id: job.id, ...r.value, ms: performance.now() - t0 }); else setTimeout(go, 4); }; go(); };

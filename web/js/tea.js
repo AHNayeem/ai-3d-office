@@ -14,7 +14,7 @@ export class Tea {
     const o = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Math.floor(this.sim.min), drink, room, to: to.map(id => ({ id, s: 'wait' })) }; this.list.push(o); if (this.all.length > 80) this.all.shift(); this.save(); this.sim.emit('tea', o); return o;
   }
   // s: wait, way (on the tray), ok (served), no (the person had left)
-  mark(id, who, s) { const o = this.list.find(q => q.id === id), q = o?.to.find(p => p.id === who); if (!q || q.s === s) return; q.s = s; if (s === 'ok') q.at = Math.floor(this.sim.min); this.save(); if (o.to.every(p => p.s === 'ok' || p.s === 'no')) this.sim.emit('served', o); this.sim.emit('tick', true); }
+  mark(id, who, s, by) { const o = this.list.find(q => q.id === id), q = o?.to.find(p => p.id === who); if (!q || q.s === s) return; q.s = s; if (by) o.by = by; if (s === 'ok') q.at = Math.floor(this.sim.min); this.save(); if (o.to.every(p => p.s === 'ok' || p.s === 'no')) this.sim.emit('served', o); this.sim.emit('tick', true); }
   save() { this.sim.put('app/orders', { date: this.date, list: structuredClone(this.all) }); }
   get waiting() { return this.list.flatMap(o => o.to.filter(q => q.s === 'wait' || q.s === 'way').map(q => ({ oid: o.id, who: q.id, room: o.room, s: q.s }))); }
 }

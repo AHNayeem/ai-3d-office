@@ -1,7 +1,7 @@
 // The pages of the building services: a list of all of them and one page for each. Opened from the Office tab, the dashboard and by command.
 import { PARTS, mmss } from './facility.js';
 export const FWORDS = {
-  facT: ['Services', 'সার্ভিস'], facP: ['Sample data until real sources are connected. The buttons work in this office.', 'আসল উৎস যুক্ত না হওয়া পর্যন্ত নমুনা তথ্য। বাটনগুলো এই অফিসে কাজ করে।'], facSee: ['See in 3D', 'থ্রিডিতে দেখুন'],
+  facT: ['Services', 'সার্ভিস'], facP: ['Parking, parcels, supplies, repairs, lunch and the calendar in one place.', 'আসল উৎস যুক্ত না হওয়া পর্যন্ত নমুনা তথ্য। বাটনগুলো এই অফিসে কাজ করে।'], facSee: ['See in 3D', 'থ্রিডিতে দেখুন'],
   pkFree: ['Free', 'খালি'], pkVis: ['Visitor place', 'ভিজিটরের জায়গা'], pkOut: ['Not here now', 'এখন নেই'], pkIn: ['Parked', 'গাড়ি আছে'], pkNone: ['Not assigned', 'কারো নামে নেই'],
   pcNew: ['A parcel has come', 'পার্সেল এসেছে'], pcFor: ['For', 'কার জন্য'], pcFrom: ['From', 'কোথা থেকে'], pcWait: ['At reception', 'রিসেপশনে আছে'], pcOut: ['Handed over', 'দেওয়া হয়েছে'], pcGive: ['Hand over', 'দিয়ে দিন'], pcNone: ['No parcels yet today.', 'আজ এখনো কোনো পার্সেল আসেনি।'],
   skAuto: ['Order by itself when low', 'কমে গেলে নিজে অর্ডার দেবে'], skOrder: ['Order', 'অর্ডার দিন'], skWay: ['On the way', 'আসছে'], skLow: ['Low', 'কম'], skDone: ['CPD ordered it. It arrives in about 90 minutes.', 'সিপিডি অর্ডার হয়েছে। প্রায় ৯০ মিনিটে আসবে।'],
@@ -10,7 +10,7 @@ export const FWORDS = {
   arFill: ['How full', 'কতটা ভরা'], arAir: ['Air quality', 'বাতাসের মান'], arOff: ['Off', 'বন্ধ'], arMap: ['Colour the rooms in 3D', 'থ্রিডিতে রুম রঙিন করুন'], arFresh: ['More fresh air', 'বেশি তাজা বাতাস'], ar_good: ['Good', 'ভালো'], ar_mid: ['Fair', 'মোটামুটি'], ar_bad: ['Needs air', 'বাতাস দরকার'], arNoise: ['noise', 'শব্দ'], arDust: ['dust', 'ধুলা'], arPpl: ['people', 'জন'],
   drP: ['Everybody walks out to the assembly point in front of the office and is counted there.', 'সবাই হেঁটে অফিসের সামনে অ্যাসেম্বলি পয়েন্টে যায়, সেখানে গোনা হয়।'], drGo: ['Start the drill', 'ড্রিল শুরু করুন'], drEnd: ['End the drill, everybody back in', 'ড্রিল শেষ, সবাই ভেতরে'], drIn: ['At the assembly point', 'অ্যাসেম্বলি পয়েন্টে'], drMiss: ['Still inside', 'এখনো ভেতরে'], drAll: ['Everybody is out', 'সবাই বের হয়েছে'], drLast: ['Earlier drills', 'আগের ড্রিল'], drNo: ['Nobody is in the office now.', 'এখন অফিসে কেউ নেই।'],
   luFor: ['Lunch on', 'লাঞ্চ'], luAt: ['Served at', 'দেওয়া হবে'], luTap: ['Tap a person to change the dish.', 'খাবার বদলাতে নামের ওপর চাপুন।'],
-  caBd: ['Birthday', 'জন্মদিন'], caHo: ['Holiday', 'ছুটির দিন'], caEx: ['sample date', 'নমুনা তারিখ'], caSet: ['Enter a birthday', 'জন্মদিন লিখুন'], caP: ['Holidays with a changing date, such as Eid or Thanksgiving, are not in this list.', 'যেসব ছুটির তারিখ বদলায়, যেমন ঈদ বা থ্যাঙ্কসগিভিং, সেগুলো এই তালিকায় নেই।'], caToday: ['Today', 'আজ'], caWish: ['Happy birthday', 'শুভ জন্মদিন'],
+  caBd: ['Birthday', 'জন্মদিন'], caHo: ['Holiday', 'ছুটির দিন'], caEx: ['date not entered yet', 'নমুনা তারিখ'], caSet: ['Enter a birthday', 'জন্মদিন লিখুন'], caP: ['Holidays with a changing date, such as Eid or Thanksgiving, are not in this list.', 'যেসব ছুটির তারিখ বদলায়, যেমন ঈদ বা থ্যাঙ্কসগিভিং, সেগুলো এই তালিকায় নেই।'], caToday: ['Today', 'আজ'], caWish: ['Happy birthday', 'শুভ জন্মদিন'],
 };
 const COL = { park: '#3f82e0', parcel: '#b9803a', stock: '#2f9e6e', fix: '#d9742b', notice: '#c8102e', air: '#35b8c9', drill: '#bf2f26', lunch: '#e6a92f', cal: '#7d55c7' };
 

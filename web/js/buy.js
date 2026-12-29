@@ -21,7 +21,7 @@ export const PATH = [['ask', 'Request', 'রিকোয়েস্ট'], ['quo
 export const OPEN = ['quote', 'ok', 'ceo', 'order', 'way', 'check'];
 // Requests of the sample days before this one were answered; since then they wait for the CEO.
 const START = '2026-12-28', DAY = 1440, abs = (date, m) => Date.parse(date) / 6e4 + Math.floor(m), clip = (v, n) => String(v ?? '').trim().slice(0, n), fail = code => { throw Object.assign(Error(code), { code }); };
-export const dateOf = a => new Date(a * 6e4).toISOString().slice(0, 10), minOf = a => ((a % DAY) + DAY) % DAY, taka = n => '৳' + Math.round(n).toLocaleString('en-IN');
+export const dateOf = a => new Date(a * 6e4).toISOString().slice(0, 10), minOf = a => ((a % DAY) + DAY) % DAY, taka = n => 'Tk ' + Math.round(n).toLocaleString('en-IN');
 
 export class Buying {
   constructor(sim) { this.sim = sim; this.d = { list: {}, limit: 0, budget: 500000 }; this.memo = new Map(); this.last = null; }

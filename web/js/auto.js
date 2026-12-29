@@ -134,7 +134,7 @@ export class Auto {
       const gone = i => { const p = s.plans[i]; return p?.absent || p?.leave; }, me = s.person(r.who), who = gone(r.who) ? s.staff.find(p => p.dept === me.dept && p.kind === 'human' && !p.svc && !gone(p.id))?.id || r.who : r.who, id = `a${s.date.replace(/-/g, '')}t${r.id}`;
       if (!s.tasks.some(t => t.id === id)) s.add({ id, title: r.title, titleBn: r.titleBn, detail: '', who, pri: 'normal', free: !r.ok, repeat: r.id, ...(r.due && r.due > m ? { dueOn: s.date, due: r.due } : {}) }); const sub = who !== r.who; this.note('task', `${r.title}: given to ${this.name(who)}${sub ? `, ${this.name(r.who)} is away` : ''}`, `${r.titleBn || r.title}: ${this.name(who)}-কে দেওয়া হলো${sub ? `, ${this.name(r.who)} নেই` : ''}`);
     }
-    s.buy.minute(); if (this.d.links.fault) this.linkFault(m); if (this.d.links.air && !s.closed) { const A = s.fac.air().map(q => q.raw); if (A.some(v => v > 1000)) this.freshen(true); else if (A.every(v => v < 850)) this.freshen(false); }
+    s.buy.minute(); s.biz.minute(); if (this.d.links.fault) this.linkFault(m); if (this.d.links.air && !s.closed) { const A = s.fac.air().map(q => q.raw); if (A.some(v => v > 1000)) this.freshen(true); else if (A.every(v => v < 850)) this.freshen(false); }
     if (this.dirty) { this.save(); s.emit('auto', this.d.log[0]); }
   }
 }

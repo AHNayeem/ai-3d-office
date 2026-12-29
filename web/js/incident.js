@@ -3,19 +3,19 @@
 export const FIRE = [
   [0, 'spark', ['A pan on the coffee counter catches fire', 'কফি কাউন্টারে একটা প্যানে আগুন ধরল']],
   [4, 'detect', ['The smoke detector sees it, the alarm starts', 'স্মোক ডিটেক্টর ধরল, অ্যালার্ম শুরু']],
-  [6, 'doors', ['Pahara opens every door', 'পাহারা সব দরজা খুলে দিল']],
-  [8, 'power', ['Urja cuts the power in the coffee shop', 'ঊর্জা কফি শপের বিদ্যুৎ বন্ধ করল']],
-  [10, 'air', ['Shitol stops the AC, so that the smoke does not spread', 'শীতল এসি বন্ধ করল, ধোঁয়া যেন না ছড়ায়']],
+  [6, 'doors', ['Jasper opens every door', 'পাহারা সব দরজা খুলে দিল']],
+  [8, 'power', ['Niagara cuts the power in the coffee shop', 'ঊর্জা কফি শপের বিদ্যুৎ বন্ধ করল']],
+  [10, 'air', ['Yukon stops the AC, so that the smoke does not spread', 'শীতল এসি বন্ধ করল, ধোঁয়া যেন না ছড়ায়']],
   [12, 'out', ['Green arrows show the way out, everybody leaves', 'সবুজ তীর বের হওয়ার পথ দেখাচ্ছে, সবাই বের হচ্ছেন']],
-  [16, 'tell', ['Dak sends a message to every phone (demo)', 'ডাক সবার ফোনে মেসেজ দিল (ডেমো)']],
-  [20, 'call', ['The fire service is told the address and the room (demo)', 'ফায়ার সার্ভিসকে ঠিকানা ও রুম জানানো হলো (ডেমো)']],
+  [16, 'tell', ['Gander sends a message to every phone', 'ডাক সবার ফোনে মেসেজ দিল (ডেমো)']],
+  [20, 'call', ['Practice call to the fire service: address and room', 'ফায়ার সার্ভিসকে ঠিকানা ও রুম জানানো হলো (ডেমো)']],
   [30, 'water', ['The sprinkler over the counter opens', 'কাউন্টারের ওপরের স্প্রিংকলার চালু']],
   [48, 'dead', ['The fire is out', 'আগুন নিভে গেছে']],
 ];
 export const SMOKE = [
   [0, 'spark', ['Smoke rises from the bin on the balcony', 'বারান্দার ডাস্টবিন থেকে ধোঁয়া উঠছে']],
   [3, 'detect', ['The detector sees the smoke', 'ডিটেক্টর ধোঁয়া ধরল']],
-  [5, 'shut', ['Shitol closes the fresh air inlet on that side', 'শীতল ওই পাশের বাতাস ঢোকার পথ বন্ধ করল']],
+  [5, 'shut', ['Yukon closes the fresh air inlet on that side', 'শীতল ওই পাশের বাতাস ঢোকার পথ বন্ধ করল']],
   [6, 'send', ['The nearest colleague is asked to help', 'কাছের একজন সহকর্মীকে জানানো হলো']],
 ];
 export const LATER = { spray: ['uses the extinguisher', 'এক্সটিংগুইশার চালাচ্ছেন'], clear: ['The smoke is gone, the inlet is open again', 'ধোঁয়া নেই, বাতাসের পথ আবার খোলা'], all: ['Everybody is out and counted', 'সবাই বাইরে, গোনা শেষ'] };

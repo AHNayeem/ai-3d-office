@@ -65,7 +65,7 @@ export class Sync {
       else if (path === 'app/tasks') this.decided(sim, d);
       else if (path === 'app/alerts') for (const i of d?.seen || []) sim.seen.add(i);
       else if (path === 'app/orders') { if (d?.date === day) { sim.tea.date = d.date; sim.tea.all = d.list || []; sim.emit('tea'); } }
-      else if (path === 'app/devices') sim.dev.restore(d); else if (path === 'app/solar') sim.solar.restore(d); else if (path === 'app/facility') sim.fac.restore(d); else if (path === 'app/buy') sim.buy.restore(d); else if (path === 'app/auto') sim.auto.restore(d);
+      else if (path === 'app/devices') sim.dev.restore(d); else if (path === 'app/solar') sim.solar.restore(d); else if (path === 'app/facility') sim.fac.restore(d); else if (path === 'app/buy') sim.buy.restore(d); else if (path === 'app/biz') sim.biz.restore(d); else if (path === 'app/wages') { if (d) sim.biz.restore(d); } else if (path === 'app/track') sim.track.restore(d); else if (path === 'app/papers') sim.docs.restore(d); else if (path === 'app/auto') sim.auto.restore(d);
       else if (path === 'app/weather') { if (d) { sim.dev.wx.use(d); sim.emit('weather', copy(d)); } }
     }
     if (staff) { const docs = [...this.known].filter(([p]) => p.startsWith('staff/')).map(([p, k]) => ({ ...JSON.parse(k.data), id: p.slice(6) })), s = this.known.get('org/setup'), was = JSON.stringify([org.hours, org.floors, org.depts]); org.restore(s ? JSON.parse(s.data) : null, docs); org.changed(JSON.stringify([org.hours]) !== JSON.stringify([JSON.parse(was)[0]]) ? 'hours' : 'layout'); }

@@ -1,4 +1,4 @@
-// The agents in the 3D office: a small light with an icon for each. It flies to the room it works in, leaves a short trail of light and shows what it does.
+// The agents in the smart office: a small light with an icon for each. It flies to the room it works in, leaves a short trail of light and shows what it does.
 import * as THREE from 'three';
 import { AGENTS } from './agents.js';
 import { ROOMS, FH } from './plan.js';

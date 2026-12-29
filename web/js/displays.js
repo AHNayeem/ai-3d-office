@@ -4,7 +4,7 @@ import { brand, fit } from './brand.js';
 import { drawLeaf } from './canada.js';
 
 const C = { bg: '#062a33', top: '#041f27', tile: '#0d404b', line: 'rgba(170,230,230,.16)', ink: '#ffffff', dim: '#a9cdd0', a: '#54dcd0', b: '#ffcb57', c: '#8fe3a1', d: '#ff9d7a' };
-const F = '"Anek Bangla",Arial,sans-serif', bnd = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const F = '"Anek Latin",Arial,sans-serif', bnd = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 
 export class Displays {
   constructor(sim, view, lang) { Object.assign(this, { sim, view, lang }); this.i = 0; this.wait = 0; this.was = ''; brand.add(() => { this.fresh = true; }); }
@@ -43,8 +43,34 @@ export class Displays {
   }
   money(s) {
     const B = this.sim.buy, sp = B.spent(), k = v => v >= 1e5 ? (v / 1e5).toFixed(1) + (s.bn ? ' লাখ' : ' lakh') : Math.round(v / 1000) + (s.bn ? ' হাজার' : 'k'), sun = this.sim.solar.days(7), use = this.sim.dev.days(7);
-    s.head('Finance', 'ফাইন্যান্স'); s.tiles([['৳ ' + k(sp), ['Purchases this month', 'এ মাসের কেনাকাটা'], C.b], [Math.round(100 * sp / Math.max(1, B.d.budget)) + '%', ['Of the budget', 'বাজেটের অংশ'], C.a], [String(B.waiting().length), ['Waiting for a yes', 'অনুমোদন বাকি'], C.d]]);
+    s.head('Finance', 'ফাইন্যান্স'); s.tiles([['Tk ' + k(sp), ['Purchases this month', 'এ মাসের কেনাকাটা'], C.b], [Math.round(100 * sp / Math.max(1, B.d.budget)) + '%', ['Of the budget', 'বাজেটের অংশ'], C.a], [String(B.waiting().length), ['Waiting for a yes', 'অনুমোদন বাকি'], C.d]]);
     s.bars(0, .55, use.map(q => q.total), C.a, ['Power of 7 days, kWh', '৭ দিনের বিদ্যুৎ, kWh']); s.curve(.55, 1, sun.map(q => q.saved), C.c, ['Saved by solar, taka', 'সোলারে সাশ্রয়, টাকা']);
+  }
+  tk(v) { return 'Tk ' + (v >= 1e5 ? (v / 1e5).toFixed(1) + ' lakh' : Math.round(v / 1000) + 'k'); }
+  books(s) {
+    const B = this.sim.biz, F = B.finance(), I = B.invoices(), open = I.filter(q => q.state !== 'paid'); s.head('Accounts', 'Accounts');
+    s.tiles([[this.tk(F.owe), ['Clients owe', 'Clients owe'], C.b], [String(open.length), ['Invoices open', 'Invoices open'], C.a], [String(I.filter(q => q.state === 'over').length), ['Past the due date', 'Past the due date'], C.d]]);
+    s.rows(open.slice(0, 5).map(q => [q.client, Math.min(1, q.sum / 4e5), this.tk(q.sum)]), C.a);
+  }
+  // Names and amounts of salaries never go on a wall.
+  wages(s) {
+    const P = this.sim.biz.payroll(), S = this.sim, at = { open: 0, prep: 1, ask: 2, check: 3, paid: 4 }[P.step] ?? 0, ask = ['leaves', 'ots'].reduce((n, k) => n + S.hr.list(k).filter(q => q.status === 'wait').length, 0); s.head('Payroll', 'Payroll');
+    s.tiles([[String(P.n), ['People on the sheet', 'People on the sheet'], C.a], [String(ask), ['Requests to answer', 'Requests to answer'], C.d], [`${at}/4`, ['Steps done', 'Steps done'], C.c]]);
+    s.rows([['Salary sheet prepared', at > 0], ['Checked by finance', at > 1], ['Approved by the CEO', at > 2], ['Paid', at > 3]].map(([t, on]) => [t, on ? 1 : 0, on ? 'Done' : 'Open']), C.c);
+  }
+  erp(s) {
+    const B = this.sim.biz, S = this.sim, T = S.tasks, done = T.filter(t => t.status === 'done').length; s.head('ERP · All departments', 'ERP');
+    s.tiles([[String(B.sales().open.length), ['Open deals', 'Open deals'], C.a], [String(S.buy.waiting().length), ['Purchases to approve', 'Purchases to approve'], C.d], [`${done}/${T.length}`, ['Tasks done', 'Tasks done'], C.c]]);
+    s.rows(S.org.depts.filter(d => !d.fixed).map(d => { const l = T.filter(t => S.person(t.who)?.dept === d.id), k = l.filter(t => t.status === 'done').length; return [d.en, l.length ? k / l.length : 0, `${k}/${l.length}`]; }).filter(q => q[2] !== '0/0').slice(0, 7), C.a);
+  }
+  market(s) {
+    const Z = this.sim.biz.sales(); s.head('Marketing and sales', 'Marketing'); s.tiles([[this.tk(Z.pipe), ['In the pipeline', 'In the pipeline'], C.b], [String(Z.wonN), ['Won this month', 'Won this month'], C.c], [String(Z.open.length), ['Open deals', 'Open deals'], C.a]]);
+    s.rows(Z.open.slice().sort((a, b) => b.value - a.value).slice(0, 5).map(q => [q.client, Math.min(1, q.value / 1e6), this.tk(q.value)]), C.b);
+  }
+  tech(s) {
+    const T = this.sim.tasks.filter(t => ['dev', 'cto', 'erp'].includes(this.sim.person(t.who)?.dept)), D = this.sim.dev.list(), bad = D.filter(d => ['bad', 'offline'].includes(this.sim.dev.reading(d).state)).length, k = T.filter(t => t.status === 'done').length;
+    s.head('Technology', 'Technology'); s.tiles([[`${D.length - bad}/${D.length}`, ['Devices working', 'Devices working'], C.c], [`${k}/${T.length}`, ['Tasks done', 'Tasks done'], C.a], [this.sim.dev.now().power.toFixed(1) + ' kW', ['Power now', 'Power now'], C.b]]);
+    s.rows(T.filter(t => t.status !== 'done').slice(0, 5).map(t => [t.title, (t.prog || 0) / 100, Math.round(t.prog || 0) + '%']), C.a);
   }
   solar(s) {
     const S = this.sim.solar.now(), d = S.day; s.head('Solar power', 'সোলার বিদ্যুৎ'); s.tiles([[S.pv.toFixed(1) + ' kW', ['Making now', 'এখন হচ্ছে'], C.b], [Math.round(S.soc * 100) + '%', ['Battery', 'ব্যাটারি'], C.c], [d.made.toFixed(0) + ' kWh', ['Made today', 'আজ হয়েছে'], C.a]]);
@@ -55,7 +81,7 @@ export class Displays {
     s.head('Project board', 'প্রজেক্ট বোর্ড'); s.columns(col.map(([n, l, c]) => [n[s.bn ? 1 : 0], l.length, l.slice(0, 4).map(t => [s.bn ? t.titleBn || t.title : t.title, this.sim.person(t.who)?.name || '', t.prog || 0]), c]));
   }
   brand(s) {
-    const { g, W, H } = s, line = this.sim.org.co.line || ''; g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); const name = brand.name, w = name.split(' '); let rows = [name];
+    const { g, W, H } = s, line = this.sim.org.co.line || ''; g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); if (brand.word) { const [w1, h1] = fit(brand.logo, W * .72, H * .5), y1 = (H - h1 - (line ? 84 : 0)) / 2; g.drawImage(brand.logo, (W - w1) / 2, y1, w1, h1); if (line) { g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `600 46px ${F}`; g.fillStyle = '#2f434d'; g.fillText(line, (W - w1) / 2 + 6, y1 + h1 + 78); } return; } const name = brand.name, w = name.split(' '); let rows = [name];
     if (w.length > 1) { let best = 1e9; for (let i = 1; i < w.length; i++) { const r = [w.slice(0, i).join(' '), w.slice(i).join(' ')], m = Math.max(r[0].length, r[1].length); if (m < best) { best = m; rows = r; } } }
     let z = 128; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const room = W * .56; do { z -= 4; g.font = `800 ${z}px ${F}`; } while (Math.max(...rows.map(r => g.measureText(r).width)) > room && z > 40);
     const tw = Math.max(...rows.map(r => g.measureText(r).width)), logo = brand.logo, [lw, lh] = logo ? fit(logo, W * .28, H * .5) : [250, 262], x = (W - lw - 60 - tw) / 2, tall = rows.length * z * 1.04 + (line ? 60 : 0), y = (H - tall) / 2;

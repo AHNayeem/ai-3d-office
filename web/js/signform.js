@@ -5,7 +5,7 @@ const LEAF = '<svg viewBox="0 0 24 24" fill="#e8443a" aria-hidden="true"><path d
 const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 export const form = ({ name, logo, word, help, fine, foot }) => `<section class="left" id="left"><div class="glow" aria-hidden="true"><i></i><i></i></div><canvas id="dots" aria-hidden="true"></canvas>
 <header class="brand">${word ? `<img class="word" src="${esc(logo)}" alt="${esc(name)}">` : `${logo ? `<img src="${esc(logo)}" alt="">` : LEAF}<span>${esc(name)}</span>`}</header>
-<h1><span>Your smart</span> <span>office</span></h1><p class="lead">See who is in, what everybody is working on and every report in one place, where people and robots work side by side.</p>
+<h1><span>Your AI based</span> <span>office</span></h1><p class="lead">See who is in, what everybody is working on and every report in one place, where people and robots work side by side.</p>
 <div class="stage" aria-hidden="true"><canvas id="art"></canvas></div><p id="now" aria-hidden="true"><i></i><span></span></p></section>
 <main class="right"><div class="card"><form id="f"><div id="s1"><h2>Welcome back</h2><p class="sub">Sign in to continue to your office.</p>
 <label class="t" for="e">Email</label><div class="in">${icon('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5L12 13l8.5-5.5"/>')}<input id="e" type="email" autocomplete="username" placeholder="you@navigategroup.com" required autofocus></div>

@@ -1,4 +1,5 @@
 // Realistic people: Microsoft Rocketbox avatars (MIT licence) packed for the web, with shared motion clips.
+import { lite } from './phone.js';
 import * as THREE from 'three';
 import { hooks } from './kit.js';
 import { features } from './face.js';
@@ -8,7 +9,8 @@ const packs = Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => import(`../pe
 async function file(name) { const s = (await packs)[name]; if (!s) return null; const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }
 async function pack(name) { const b = (await file(name)).buffer, n = new DataView(b).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), a = {}; for (const [k, [t, o, l]] of Object.entries(meta.arr)) a[k] = new TYPES[t](b, 4 + n + o, l); return { meta, a }; }
 async function pic(name, srgb) {
-  const b = await file(name); if (!b) return null; const t = new THREE.Texture(await createImageBitmap(new Blob([b], { type: name.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  const b = await file(name); if (!b) return null; let m = await createImageBitmap(new Blob([b], { type: name.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (lite && m.width > 512) { const n = await createImageBitmap(m, { resizeWidth: 512, resizeHeight: Math.round(512 * m.height / m.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null); if (n) { m.close(); m = n; } }
+  const t = new THREE.Texture(m);
   t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
 }
 

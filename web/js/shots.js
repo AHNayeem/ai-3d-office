@@ -1,10 +1,10 @@
 // Where the tour's camera stands. Every shot is a calm move of a few hand widths at the height of the eyes, close to people.
 import * as THREE from 'three';
-import { ROOMS, FH } from './plan.js';
+import { ROOMS, FH, open } from './plan.js';
 import { site, put } from './layouts.js';
 import { isSitting } from './people.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), mid = (a, b, k) => a + (b - a) * k;
-export function shots(view, sim) {
+export function shots(view) {
   // [floor, from, to, look from, look to, lens, outside]
   const move = (f, p, q, t, u, fov, out) => ({ f, p: V(...p), q: V(...q), t: V(...t), u: V(...(u || t)), fov, out }), room = id => ROOMS.find(o => o.id === id);
   // Standing in a room, looking across it.
@@ -18,23 +18,16 @@ export function shots(view, sim) {
   const here = (ids, test) => { const l = [...view.actors.values()].filter(a => a.on && !a.ride && !a.coming && !a.cart && !a.who.quiet && (Array.isArray(ids) ? ids.includes(a.who.id) : view.inRoom(ids, true).includes(a.who.id)) && (!test || test(a))); return l.find(a => a.say > 0) || l.find(a => isSitting(a.pose) && !a.walk) || l.find(a => !a.walk) || l[0]; };
   const person = (ids, o, or) => () => { const a = here(ids, o?.test); return a ? near(a, o) : or(); };
   const at = (r, p) => { if (!p || !r) return p; const [x, z] = put(r, p[0], p[2]); return [x, p[1], z]; }, C = !!site.cut, eye = (p, q, t, u, fov = 56, f = 0, r = '') => () => move(f, at(r, p), at(r, q), at(r, t), at(r, u), fov), cafe = eye([28.9, 1.62, 20.1], [29.3, 1.58, 20], [35.8, 1.15, 18.6], [35.8, 1.15, 18.6], 62), over = (p, q, t, u, fov = 34, f = 0) => () => move(f, p, q, t, u, fov, true);
-  const dev = eye([8.6, 1.66, 12.4], [8.2, 1.62, 11.9], [4, 1.05, 7.4], [4, 1.05, 7.4], 62, 0, 'dev'), desk = room('recep') && eye([26.2, 1.6, 20.2], [25.7, 1.56, 19.8], [22.8, 1.25, 15], [23, 1.25, 15]);
-  const up = view.org.floors.length > 1, S = {
-    hello: [over([39, 17, 47], [35, 15.4, 45], [18.2, 0, 12.4]), eye([C ? 27.4 : 29.8, 1.62, C ? 20.6 : 21.7], [C ? 27 : 29.2, 1.6, C ? 20.2 : 21.3], [22.8, 1.25, 15.2], [22.9, 1.25, 15.2], 60), eye([17.9, 1.6, 17.9], [17.4, 1.58, 17.5], [14.5, 1.1, 13.2], [14.4, 1.1, 13.2], 60, 0, 'ceo')],
-    door: [eye([25.4, 1.6, 28.6], [24.7, 1.58, 27.7], [23.2, 1.45, 23], [23.2, 1.45, 23], 50), eye([23.6, 1.6, 19.7], [23.3, 1.56, 20], [21.7, 1.2, 21.3], [21.7, 1.2, 21.3], 46), person(['s3', 's4', 'recep1', 'recep2'], { fov: 48 }, desk), person(['s3', 's4', 'recep1', 'recep2'], { fov: 48 }, desk)],
-    visitor: [eye([24, 1.62, 22.4], [24.2, 1.58, 22], [25.6, 1.25, 20.1], [25.6, 1.25, 20.1], 48), person('hr', {}, () => wide('hr')), eye([28.9, 1.6, 21.6], [29.4, 1.56, 21.2], [33.4, .95, 17.2], [33.2, .95, 17.2], 60, 0, 'lounge')],
-    teams: [dev, person('dev', {}, () => wide('dev')), person('work', { turn: 1.2 }, () => wide('work')), person('fin', {}, () => wide('fin')), person('hr', {}, () => wide('hr'))],
-    tasks: [person('dev', { turn: 1.3 }, () => wide('dev')), dev, person('work', {}, () => wide('work'))],
-    track: [over([39, 17, 47], [36, 16, 45.5], [18.2, 0, 12.4]), over([31, 12, 40], [29.4, 11.2, 38.6], [18.6, 0, 13.4], null, 36)],
-    ceo: [eye([17.9, 1.6, 17.9], [17.5, 1.57, 17.4], [14.6, 1.1, 13], [14.6, 1.1, 13], 58, 0, 'ceo'), person(['ceo'], { dist: 1.7 }, () => wide('ceo')), person(['ceo'], { dist: 1.9, turn: 1.3 }, () => wide('ceo'))],
-    meeting: [eye([30.8, 1.62, 4.15], [30.4, 1.58, 4], [26.4, 1.05, 1.1], [26.6, 1.05, 1.1], 60, 0, 'meet'), () => { const a = here('meet', q => q.say > 0) || here('meet'); return a ? near(a, { dist: 1.9, fov: 50 }) : wide('meet'); }],
-    breaks: [C ? cafe : eye([17.2, 1.62, 9.6], [17.7, 1.58, 9], [20.6, 1.15, 2], [20.6, 1.15, 2], 58), () => wide('lib')],
-    agents: [over([33, 13.5, 34], [31, 12.6, 33], [18.6, .4, 11.4], null, 36), () => ({ ...wide('work', 62), agents: 1 }), over([37, 6.4, 1.5], [35.6, 6, .6], [18.5, -.4, -9.4], null, 40), () => wide('it'), () => wide('it')],
-    safety: [eye([C ? 19.6 : 20.4, 1.62, C ? 3.6 : 6.2], [C ? 19.8 : 20.6, 1.58, C ? 3.4 : 5.6], [21, 1.15, 1.2], null, 58, 0, C ? 'coffee' : ''), eye([23.3, 1.62, 15.9], [23.3, 1.58, 16.7], [23.2, 1.2, 23], null, 54), up ? eye([22.9, 1.6, 26.6], [22.5, 1.58, 26.3], [19.6, .8, 24.2], null, 60, 1) : eye([24.4, 1.6, 28], [24, 1.58, 27.6], [20.1, .8, 24.6], null, 56)],
-    ask: [over([31, 12, 40], [29.4, 11.2, 38.6], [18.6, 0, 13.4], null, 36), person('work', { turn: 2.2, dist: 2.3, fov: 54 }, () => wide('work')), C ? cafe : eye([17.2, 1.62, 9.6], [17.7, 1.58, 9], [20.6, 1.15, 2], [20.6, 1.15, 2], 58)],
-    bye: [over([31, 12, 40], [29.4, 11.2, 38.6], [18.6, 0, 13.4], null, 36), over([33, 13.6, 43], [40, 18, 49.5], [18.4, 0, 12.6], null, 34)],
+  // The camera stays where it is and turns with somebody who walks.
+  const watch = (a, s) => { if (!s || !a) return s; const base = s.t.clone(), T = s.t.clone(); let at = 0; s.live = (cam, look) => { const now = performance.now(), dt = Math.min(.1, (now - at) / 1000); at = now; if (a.on && a.floor === s.f) base.set(a.pos.x, (a.cart ? .55 : 1.25), a.pos.z); T.lerp(base, Math.min(1, dt * 2.6)); look.set(T.x, T.y + s.f * FH, T.z); s.t.copy(T); s.u.copy(T); }; return s; };
+  // Walks along behind somebody, exactly on the way they took, so nothing is ever in between.
+  const trail = (a, back = 2.3, fov = 58) => {
+    const f = a.floor, w = a.walk, n = w?.pts.find(q => Math.hypot(q.x - a.pos.x, q.z - a.pos.z) > .4), d = n ? Math.atan2(n.x - a.pos.x, n.z - a.pos.z) : a.group.rotation.y, free = Math.max(.3, view.clear(a.pos.x, a.pos.z, a.pos.x - Math.sin(d) * back, a.pos.z - Math.cos(d) * back, f) - .08) * back, way = [[a.pos.x - Math.sin(d) * free, a.pos.z - Math.cos(d) * free], [a.pos.x, a.pos.z]], p = V(way[0][0], 1.62, way[0][1]), t = V(a.pos.x + Math.sin(d) * 1.2, 1.3, a.pos.z + Math.cos(d) * 1.2), s = { f, p, q: p, t, u: t, fov, who: a }; let at = 0, near = back;
+    s.live = (cam, look) => { const now = performance.now(), dt = Math.min(.1, (now - at) / 1000), e = way.at(-1), y = a.group.rotation.y; at = now; if (Math.hypot(a.pos.x - e[0], a.pos.z - e[1]) > .05) way.push([a.pos.x, a.pos.z]); const hid = view.clear(a.pos.x, a.pos.z, p.x, p.z, f) < .97; near = Math.max(.75, Math.min(back, near + (hid ? -2.4 : .5) * dt)); let left = near, i = way.length - 1; for (; i > 0; i--) { const l = Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]); if (l >= left) break; left -= l; } if (i > 0) { const [ax, az] = way[i], [bx, bz] = way[i - 1], k = left / (Math.hypot(ax - bx, az - bz) || 1), x = ax + (bx - ax) * k, z = az + (bz - az) * k, m = Math.min(1, dt * 5), nx = p.x + (x - p.x) * m, nz = p.z + (z - p.z) * m; if (!a.walk && Math.hypot(x - p.x, z - p.z) < .02) ; else if (open(nx, nz, f)) { p.x = nx; p.z = nz; } else { p.x = x; p.z = z; } } t.lerp(V(a.pos.x + (a.walk ? Math.sin(y) * 1.1 : 0), 1.28, a.pos.z + (a.walk ? Math.cos(y) * 1.1 : 0)), Math.min(1, dt * 4)); cam.set(p.x, p.y + f * FH, p.z); look.set(t.x, t.y + f * FH, t.z); }; return s;
   };
-  return { S, wide, near };
+  // Over the shoulder at the screen of somebody's computer.
+  const screen = (seat, m) => { const y = m.y, at = (w, d, h) => [m.x + Math.sin(m.ry + w) * d, y + h, m.z + Math.cos(m.ry + w) * d]; let w = -.62, top = 0; for (const q of [-.62, .62, -.9, .9]) { const [x, , z] = at(q, 1.7, 0), k = view.clear(seat.x, seat.z, x, z, seat.f || 0); if (k > top + .02) { top = k; w = q; } } const d = Math.min(1.55, 1.2 + top * .4); return move(seat.f || 0, at(w, d, .52), at(w * .8, d * .82, .4), [m.x, y - .02, m.z], [m.x, y - .02, m.z], 44); };
+  return { move, wide, near, person, here, eye, over, cafe, watch, trail, screen, at, C, room };
 }
 // The camera's place at k (0 to 1) of a shot: it starts and ends softly but never quite stands still.
-export function pose(s, k, cam, look) { const e = k * k * (3 - 2 * k) * .45 + k * .55, y = s.f * FH; cam.set(mid(s.p.x, s.q.x, e), mid(s.p.y, s.q.y, e) + y, mid(s.p.z, s.q.z, e)); look.set(mid(s.t.x, s.u.x, e), mid(s.t.y, s.u.y, e) + y, mid(s.t.z, s.u.z, e)); }
+export function pose(s, k, cam, look) { const e = k * k * (3 - 2 * k) * .45 + k * .55, y = s.f * FH; cam.set(mid(s.p.x, s.q.x, e), mid(s.p.y, s.q.y, e) + y, mid(s.p.z, s.q.z, e)); look.set(mid(s.t.x, s.u.x, e), mid(s.t.y, s.u.y, e) + y, mid(s.t.z, s.u.z, e)); s.live?.(cam, look); }

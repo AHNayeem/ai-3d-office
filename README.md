@@ -397,8 +397,9 @@ Reading answers aloud uses the voices of your computer, and dictation uses your 
 
 | What | Where |
 | --- | --- |
-| The menu with everything in groups: look around, rooms and floors, work, smart office, view and picture, settings | The Menu button at the top left. It opens and closes. |
-| Tour of about six minutes, with a recorded voice and subtitles, in English. It starts by itself on the first visit in a browser | Auto tour, at the bottom or in the menu. Pause, back, next, the list of parts, and voice on or off are in the bar at the bottom. After office hours the tour shows a working morning; the real records stay as they are. |
+| The menu with everything in groups: look around, rooms and floors, work, smart office, view and picture, settings | The Menu button at the top right. It opens and closes. |
+| Camera on whoever carries out an order: large, marked with a ring, followed until the job is done | Give any order in the Command box, by voice or with "Assign a task". |
+| Tour of about eight minutes that tells one morning in the office in 17 parts, with recorded voices and subtitles, in English. It starts by itself on the first visit in a browser | Auto tour, at the bottom or in the menu. Pause, back, next, the list of parts, and voice on or off are in the bar at the bottom. After office hours the tour shows a working morning; the real records stay as they are. |
 | Go inside a room and look around at eye level, 360 degrees | Menu, Rooms and floors, or Go inside on a room. Drag to look around, scroll or pinch to zoom, walk with the joystick or W A S D. |
 | Full screen, zoom, north, day or night | The buttons at the right edge |
 | Cinematic camera, floor plan | Menu, Look around |
@@ -438,6 +439,7 @@ The app does not put a label on these, so keep this list in mind before you use 
 
 | What | Now | To make it real |
 |---|---|---|
+| Dashboard pages Workfreeli, InStore and Omnipay | Records made up from the date, in the shape of the three applications. Nothing is read from them and nothing is sent to them. | An API or export of each application, and permission to read it |
 | Employees, roles, tasks of the daily plan | filled in | enter your own under Settings, Team, and give your own tasks |
 | Attendance, movement, work and idle times | the times of the smart office. Days before the office ran are filled in | card or face machine, door cards or presence sensors |
 | Salaries and salary rules | filled in | enter them under HR. Approving only notes the payment |
@@ -453,6 +455,17 @@ If the AI is asked whether the data is real, it says so truthfully.
 
 ## Latest changes
 
+- 29 December 2026: the auto tour has a new part, **Omnipay**, right after Workfreeli and InStore. In five scenes it shows quotes, the overview, approvals, late payments and the financials, with the same voice. The tour now has 17 parts and 84 sentences, about eight minutes.
+- 29 December 2026: a new dashboard page, **Omnipay**, beside Workfreeli and InStore. It has ten tabs: overview, customers, quotes, receivables, items, approvals, collections, activity, financials and the companies that use Omnipay. Command and Maple now answer questions about Omnipay, Workfreeli and InStore and open their pages. The records have the shape of the application but are made up; see What is not connected yet.
+- 29 December 2026: the auto tour is completely new. It tells one morning in the office, from the first person at the door to the last safety check, in 16 parts and 79 sentences, about seven and a half minutes. The camera goes up to each feature while it is explained, follows people from behind and never goes through walls. The eight AI agents, Maple and the people speak with voices of their own, their names stand above their heads, and a board at the right shows the time, who is in, the lit rooms, the power and what the AI has just done. It plays in every office look and on phones, and nothing it shows is written into the records.
+- 29 December 2026: the camera that follows an order no longer goes through walls, glass or furniture. It walks on the free floor, takes the way the person took, uses the doors, comes in from above and steps aside when somebody walks towards it. The same holds when the view is turned by hand.
+- 29 December 2026: the Menu button, the menu and the round joystick are now at the right, the clock stands beside the Menu button, and the voice and Command buttons and the device list stand beside the joystick. The title of the view is at the top left. On a phone held upright the Menu button is at the right as well.
+- 29 December 2026: after an order the camera now goes behind the person or robot at eye level and looks the way they go, instead of looking down from above.
+- 29 December 2026: whoever gets an order is shown large. The camera flies to that person or robot, a ring and light mark them, and it stays with them while they walk and work, through doors and on other floors. When the job is done the camera goes back to where it was. It works for orders that are typed, spoken or given to Maple, and for the form "Assign a task". Dragging and zooming still work; the cross in the bar at the bottom or Esc stops it.
+- 29 December 2026: the auto tour has a new part, **Workfreeli and InStore**, with five scenes and the same voice. The tour now has 16 parts.
+- 29 December 2026: the headline of the login page now reads "Your AI based office".
+- 29 December 2026: two new dashboard pages, **Workfreeli** (rooms and messages, tasks, file hub, calendar, venue sales, reports) and **InStore** (work orders, proposals, stores, schedule and routes, technician work, inventory, email intake, analytics). They have the shape of the two applications, but their records are made up; see What is not connected yet.
+- 29 December 2026: the whole office works on phones and tablets, held upright or on their side. Tabs with icons stand at the bottom (at the left when the phone lies on its side), panels are sheets that can be pulled up to full height or down to close, the 3D office is shown lengthways so that it fills the screen, one finger turns it and two fingers zoom. The keyboard no longer covers what is being written, buttons are large enough for a finger, and the sign-in page and the tour fit small screens. Phones load smaller pictures of the people to save memory.
 - 29 December 2026: people look and work like real people. All ten fingers type on the keys, the right hand goes over to the mouse and clicks, wrists and elbows bend as they should, at every desk, at the reception (which now has its own keyboards) and at the laptop of the CEO. People blink, look about, smile a little and move their lips when they speak. Whoever stands close to you gets finer pictures of skin and clothes (`web/people/near`, loaded only then; not with picture quality Low).
 - 29 December 2026: the prayer room and the prayer breaks are gone, everywhere, and so is the religion field in the settings of a person. The room is the Library now, with armchairs to read. In days recorded earlier that time counts as a break. `get_activity` no longer has minutes for prayer.
 - 29 December 2026: The tour voice says "AI" as one word, without a gap between the letters. CEO, HR, CPD, ERP, QR and IT flow the same way. Nine parts of the tour were recorded again.

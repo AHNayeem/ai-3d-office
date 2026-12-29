@@ -6,25 +6,18 @@ import { build, draw } from './views.js';
 import { ownLogo } from './brand.js';
 const ACC = /^account/i, PAY = /payroll/i, CTO = /\bcto\b/i, how = (h, ...l) => ({ how: [h, l] }), page = (p, b, ...spot) => ({ page: [p, b], spot });
 export const SCENES = {
-  'hello.1': how('In this tour', 'Who does what', 'How the AI helps', 'How each part works'),
-  'door.1': how('Attendance', 'A card at the reader', 'The time is saved', 'The report is up to date'),
-  'door.2': page('dash', '', '.kp', '.dg'),
-  'visitor.1': how('A visit', 'The visitor checks in', 'The host says yes', 'The pass opens the right rooms', 'It ends by itself'),
-  'teams.0': { team: /software/i }, 'teams.2': { team: /^sales/i }, 'teams.3': { team: /^financ/i }, 'teams.4': { team: /^hr\b/i },
-  'tasks.0': how('From words to work', 'You say what you need', 'The AI understands it', 'The right person starts', 'The result comes back to you'),
-  'tasks.1': page('kan', '', '.kb'),
-  'tasks.2': how('When it is done', 'The colleague tells you', 'You look at the result', 'You approve it'),
-  'ceo.1': page('biz', 'lead', '.dc', '@For the CEO'),
-  'ceo.2': how('The briefing', 'What went well', 'What is late', 'What needs a decision'),
-  'ask.0': { cmd: 0 }, 'ask.1': { cmd: 1 }, 'ask.2': { cmd: 2 },
-  'meeting.1': how('Notes by the AI', 'What was said', 'Main points', 'Decisions', 'Tasks, each with a name'),
-  'agents.0': { agents: 1 }, 'agents.3': page('auto', '', '.dc'),
-  'upstairs.0': how('A purchase', 'Somebody asks for it', 'Three prices come in', 'The best one is suggested', 'The Director or CEO approves', 'It is delivered'),
-  'upstairs.1': { team: /tender/i },
+  'team.1': page('dash', '', '.kp', '.dg'),
+  'team.2': { team: /software/i }, 'team.3': { team: /^sales/i }, 'team.4': { team: /^financ/i }, 'team.5': { team: /^hr\b/i },
+  'ceo.3': page('biz', 'lead', '.dc', '@For the CEO'),
+  'maple.5': { cmd: 1 }, 'tasks.2': page('kan', '', '.kb'), 'empty.5': page('auto', '', '.dc'),
+  'upstairs.0': how('A purchase', 'Somebody asks for it', 'Three prices come in', 'The best one is on top', 'The Director or CEO says yes', 'It is delivered'),
+  'upstairs.3': { team: /tender/i },
   'business.0': { team: ACC }, 'business.1': { team: PAY }, 'business.2': { team: CTO },
   'business.3': page('biz', 'over', '.kp', '@Income and costs'), 'business.4': { ...page('biz', 'doc', '#bzdrop'), ...how('Read by the AI', 'The main points', 'The deadlines', 'The amounts', 'The risks') },
+  'sync.0': page('wf', 'over', '.kp', '@Activity'), 'sync.1': page('wf', 'tasks', '.kp', '.kb'),
+  'sync.2': page('is', 'over', '.kp', '@What needs attention'), 'sync.3': page('is', 'sched', '@Week plan', '@Routes of the day'), 'sync.4': page('is', 'stock', '.kp', '@Stock by warehouse'),
+  'omni.0': page('om', 'quotes', '.kp', '.wgr'), 'omni.1': { ...page('om', 'over', '.kp', '.omk'), ask: 'today' }, 'omni.2': page('om', 'appr', '.kp', '@Approved quotes'), 'omni.3': page('om', 'coll', '.kp', '@Overdue'), 'omni.4': page('om', 'fin', '@Invoiced and received', '@Best customers'),
   'track.0': page('track', '', '.tkg .dc'), 'track.1': page('track', '', '#dashb > .dc'),
-  'safety.0': how('The alarm', 'The alarm sounds', 'Every door opens', 'The power there goes off', 'Everybody is counted outside'),
 };
 const ASK = 'How are sales this month?', TELL = 'Give me a glass of water.';
 const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d.split('|').map(p => `<path d="${p}"/>`).join('')}</svg>`, TICK = ic('M5 12.500l4.500 4.500L19 7.500');
@@ -32,7 +25,7 @@ const G = { prev: 'M18 6l-8 6 8 6z|M7 6v12', next: 'M6 6l8 6-8 6z|M17 6v12', pla
 export class Film {
   constructor(x) {
     this.x = x; this.cur = null; const e = this.el = document.createElement('div'); e.id = 'film'; e.hidden = true;
-    e.innerHTML = '<div class="xfv"></div><div class="xft"><b></b><i></i></div><div class="xfc glass"></div><div class="xfs"></div><div class="xfi"></div>'; document.body.append(e); for (const [k, c] of [['title', 'ft'], ['card', 'fc'], ['spot', 'fs'], ['face', 'fi']]) this[k] = e.querySelector('.x' + c); this.card.hidden = this.spot.hidden = this.face.hidden = true;
+    e.innerHTML = '<div class="xfv"></div><div class="xft"><em></em><b></b><i></i></div><div class="xfc glass"></div><div class="xfs"></div><div class="xfi"></div>'; document.body.append(e); for (const [k, c] of [['title', 'ft'], ['card', 'fc'], ['spot', 'fs'], ['face', 'fi']]) this[k] = e.querySelector('.x' + c); this.card.hidden = this.spot.hidden = this.face.hidden = true;
   }
   get S() { return this.x.story; }
   sign() { const o = this.x.org, own = ownLogo(o.co), src = o.co.logo ? '/_blob/' + o.co.logo : own?.src; return src ? `<img class="${own ? 'own' : ''}${own?.word ? ' word' : ''}" src="${this.x.esc(src)}" alt="">` : ''; }
@@ -48,12 +41,12 @@ export class Film {
   // The dashboard goes back to the state it was in before.
   off() { this.spot.hidden = true; this.card.hidden = true; if (this.paged) { this.paged = false; this.leave(); } this.cur = null; }
   // The dashboard is closed last: a page chosen while it is closed would open it again, and opening it ends the tour.
-  leave() { const [p, m, b] = this.back, { DO, view, $ } = this.x; try { DO.dmode(m); DO.bztab(b); DO.dpage(p); } catch (e) { console.warn('tour', e); } $('dash').hidden = true; view.quiet = 0; document.body.classList.remove('paged'); }
+  leave() { const [p, m, b, w] = this.back, { DO, view, $, ws } = this.x; try { Object.assign(ws.S, w); DO.dmode(m); DO.bztab(b); DO.dpage(p); } catch (e) { console.warn('tour', e); } $('dash').hidden = true; view.quiet = 0; document.body.classList.remove('paged'); }
   /* one sentence: its title, its card or its page */
   line(ch, q, first, len) {
     const { x } = this, k = `${ch.id}.${q.i}`, s = SCENES[k] || {}, t = this.title; this.el.hidden = false; this.cur = { s, k, at: -1, step: -1, els: null, look: 0 }; clearTimeout(this.tt);
-    if (first) { t.firstChild.textContent = ch.name[0]; t.className = 'xft'; void t.offsetWidth; t.classList.add('on'); this.tt = setTimeout(() => t.classList.remove('on'), Math.min(4200, len * 1000 - 300)); } else t.classList.remove('on');
-    if (s.page) { const d = x.$('dash'); if (!this.paged) { this.back = x.dashAt(); this.paged = true; x.view.quiet = 1; document.body.classList.add('paged'); } d.hidden = false; if (s.page[1]) x.DO.bztab(s.page[1]); x.DO.dpage(s.page[0]); if (s.page[0] === 'dash') x.DO.dmode('day'); x.$('dashs').scrollTop = 0; } else if (this.paged) { this.paged = false; this.leave(); }
+    if (first) { t.querySelector('em').textContent = this.S.stage.fx.time(this.S.stage.now()); t.querySelector('b').textContent = ch.name[0]; t.className = 'xft'; void t.offsetWidth; t.classList.add('on'); this.tt = setTimeout(() => t.classList.remove('on'), Math.min(4200, len * 1000 - 300)); } else t.classList.remove('on');
+    if (s.page) { const d = x.$('dash'); if (!this.paged) { this.back = [...x.dashAt(), { ...x.ws.S }]; this.paged = true; x.view.quiet = 1; document.body.classList.add('paged'); } d.hidden = false; if (['wf', 'is', 'om'].includes(s.page[0])) { x.ws.S.f = {}; x.DO[s.page[0]](s.page[1]); if (s.ask) x.DO.wsf('ask:' + s.ask); } else { if (s.page[1]) x.DO.bztab(s.page[1]); x.DO.dpage(s.page[0]); } if (s.page[0] === 'dash') x.DO.dmode('day'); x.$('dashs').scrollTop = 0; } else if (this.paged) { this.paged = false; this.leave(); }
     this.spot.hidden = true; const h = s.how ? this.steps(s.how) : s.team ? this.team(s.team) : s.agents ? this.eight() : s.cmd != null ? this.command(s.cmd) : ''; this.card.hidden = !h; if (h !== this.h || !s.cmd) { this.h = h; this.card.className = 'xfc glass' + (s.cmd != null ? ' cmd' : s.agents ? ' ag' : s.page ? ' mid' : ''); this.card.innerHTML = h; void this.card.offsetWidth; this.card.classList.add('in'); if (s.cmd) this.card.classList.add('still'); }
   }
   steps([h, l]) { return `<h3>${h}</h3><ol>${l.map((w, i) => `<li><i>${TICK}</i><span>${w}</span></li>`).join('')}</ol>`; }

@@ -19,7 +19,7 @@ const LEVEL = { low: [1, 0, 1024, 0, 2], medium: [1.25, 1, 2048, 1, 4], high: [1
 
 export const CAMERA = {
   // Back to the usual camera. keep: the caller moves the camera itself.
-  calm(keep) { const was = this.cine || this.plan || this.lead; if (this.cine) this.film(false, true); if (this.plan) this.above(false, true); if (this.lead) this.leadEnd(); if (was && !keep) this.home(true); },
+  calm(keep) { if (this.star) this.starEnd(); const was = this.cine || this.plan || this.lead; if (this.cine) this.film(false, true); if (this.plan) this.above(false, true); if (this.lead) this.leadEnd(); if (was && !keep) this.home(true); },
   lens(f) { if (this.cam.fov !== f) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } },
 
   /* film */
@@ -86,7 +86,7 @@ export const CAMERA = {
 
   /* layers */
   setLayer(k, on) { this.layers[k] = on ?? !this.layers[k]; this.shell(); this.furnish(); this.facT = 0; this.paintFloors(); this.onMode?.(); },
-  shell() { const w = this.walk.on, on = this.indoor = !this.plan && (w || this.layers.ceiling || !!this.inside || (!!this.lead && !this.lead.wide)), f = this.floor; if (on && !this.ceils[f]) this.scene.add(this.ceils[f] = buildCeiling(f)); for (const k in this.ceils) this.ceils[k].visible = on && +k === f; this.roof.visible = w || (this.layers.ceiling && !this.plan); this.showDevices?.(); },
+  shell() { const w = this.walk.on, on = this.indoor = !this.plan && (w || this.layers.ceiling || !!this.inside || (!!this.lead && !this.lead.wide) || !!this.star?.in), f = this.floor; if (on && !this.ceils[f]) this.scene.add(this.ceils[f] = buildCeiling(f)); for (const k in this.ceils) this.ceils[k].visible = on && +k === f; this.roof.visible = w || (this.layers.ceiling && !this.plan); this.showDevices?.(); },
   furnish() { const show = !this.layers.empty; this.scene.traverse(o => { if (o.userData.fur) o.visible = show; }); },
   paintFloors() { if (!this.sim) return; const m = this.heatOn || (this.layers.zones ? 'zone' : null); this.heat.show(m === 'zone' ? this.sim.dev.rooms.map((r, i) => ({ ...r, hue: i * .381966 % 1 })) : m ? this.sim.fac.air() : [], m, this.floor); },
 

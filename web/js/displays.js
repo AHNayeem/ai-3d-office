@@ -42,15 +42,15 @@ export class Displays {
     s.rows(D.map(([d, a, b]) => [s.bn ? d.bn || d.en : d.en, a / b, `${a}/${b}`]), C.a);
   }
   money(s) {
-    const B = this.sim.buy, sp = B.spent(), k = v => v >= 1e5 ? (v / 1e5).toFixed(1) + (s.bn ? ' লাখ' : ' lakh') : Math.round(v / 1000) + (s.bn ? ' হাজার' : 'k'), sun = this.sim.solar.days(7), use = this.sim.dev.days(7);
-    s.head('Finance', 'ফাইন্যান্স'); s.tiles([['Tk ' + k(sp), ['Purchases this month', 'এ মাসের কেনাকাটা'], C.b], [Math.round(100 * sp / Math.max(1, B.d.budget)) + '%', ['Of the budget', 'বাজেটের অংশ'], C.a], [String(B.waiting().length), ['Waiting for a yes', 'অনুমোদন বাকি'], C.d]]);
-    s.bars(0, .55, use.map(q => q.total), C.a, ['Power of 7 days, kWh', '৭ দিনের বিদ্যুৎ, kWh']); s.curve(.55, 1, sun.map(q => q.saved), C.c, ['Saved by solar, taka', 'সোলারে সাশ্রয়, টাকা']);
+    const B = this.sim.buy, sp = B.spent(), k = v => v >= 1e6 ? (v / 1e6).toFixed(1) + (s.bn ? ' লাখ' : 'M') : v >= 1e4 ? Math.round(v / 1000) + 'k' : Math.round(v).toLocaleString('en-US'), sun = this.sim.solar.days(7), use = this.sim.dev.days(7);
+    s.head('Finance', 'ফাইন্যান্স'); s.tiles([['$' + k(sp), ['Purchases this month', 'এ মাসের কেনাকাটা'], C.b], [Math.round(100 * sp / Math.max(1, B.d.budget)) + '%', ['Of the budget', 'বাজেটের অংশ'], C.a], [String(B.waiting().length), ['Waiting for a yes', 'অনুমোদন বাকি'], C.d]]);
+    s.bars(0, .55, use.map(q => q.total), C.a, ['Power of 7 days, kWh', '৭ দিনের বিদ্যুৎ, kWh']); s.curve(.55, 1, sun.map(q => q.saved), C.c, ['Saved by solar, $', 'সোলারে সাশ্রয়, টাকা']);
   }
-  tk(v) { return 'Tk ' + (v >= 1e5 ? (v / 1e5).toFixed(1) + ' lakh' : Math.round(v / 1000) + 'k'); }
+  tk(v) { return '$' + (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1000) + 'k' : Math.round(v).toLocaleString('en-US')); }
   books(s) {
     const B = this.sim.biz, F = B.finance(), I = B.invoices(), open = I.filter(q => q.state !== 'paid'); s.head('Accounts', 'Accounts');
     s.tiles([[this.tk(F.owe), ['Clients owe', 'Clients owe'], C.b], [String(open.length), ['Invoices open', 'Invoices open'], C.a], [String(I.filter(q => q.state === 'over').length), ['Past the due date', 'Past the due date'], C.d]]);
-    s.rows(open.slice(0, 5).map(q => [q.client, Math.min(1, q.sum / 4e5), this.tk(q.sum)]), C.a);
+    s.rows(open.slice(0, 5).map(q => [q.client, Math.min(1, q.sum / 4e4), this.tk(q.sum)]), C.a);
   }
   // Names and amounts of salaries never go on a wall.
   wages(s) {
@@ -65,7 +65,7 @@ export class Displays {
   }
   market(s) {
     const Z = this.sim.biz.sales(); s.head('Marketing and sales', 'Marketing'); s.tiles([[this.tk(Z.pipe), ['In the pipeline', 'In the pipeline'], C.b], [String(Z.wonN), ['Won this month', 'Won this month'], C.c], [String(Z.open.length), ['Open deals', 'Open deals'], C.a]]);
-    s.rows(Z.open.slice().sort((a, b) => b.value - a.value).slice(0, 5).map(q => [q.client, Math.min(1, q.value / 1e6), this.tk(q.value)]), C.b);
+    s.rows(Z.open.slice().sort((a, b) => b.value - a.value).slice(0, 5).map(q => [q.client, Math.min(1, q.value / 1e5), this.tk(q.value)]), C.b);
   }
   tech(s) {
     const T = this.sim.tasks.filter(t => ['dev', 'cto', 'erp'].includes(this.sim.person(t.who)?.dept)), D = this.sim.dev.list(), bad = D.filter(d => ['bad', 'offline'].includes(this.sim.dev.reading(d).state)).length, k = T.filter(t => t.status === 'done').length;

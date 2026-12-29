@@ -1,5 +1,5 @@
 // Office clock (real time), task engine, attendance log and saving. Knows nothing about 3D.
-import { renamed } from './names.js';
+import { saved as asRead } from './names.js';
 import { jobWords } from './jobs.js';
 import { Desk } from './hr.js';
 import { Devices } from './devices.js';
@@ -143,7 +143,7 @@ export class Sim extends EventTarget {
 
   /* saving */
   async connect(db) {
-    this.db = db; const nu = d => d && { id: d.id, exists: d.exists, data: () => renamed(d.data()) }, get = p => p.then(v => v && (v.docs ? { docs: v.docs.map(nu) } : nu(v)), () => null), raw = p => p.then(v => v, () => null);
+    this.db = db; const nu = d => d && { id: d.id, exists: d.exists, data: () => asRead(d.id, d.data()) }, get = p => p.then(v => v && (v.docs ? { docs: v.docs.map(nu) } : nu(v)), () => null), raw = p => p.then(v => v, () => null);
     const [tk, dy, og, sf, ch, al, lv, ot, mt, py, dc, wx, dv, te, so, co, vs, fa, au, by, bz, pp, wg, tk2] = await Promise.all([...['tasks', 'days'].map(c => get(db.collection(c).get())), get(db.doc('org/setup').get()), raw(db.collection('staff').get()), get(db.collection('chats').get()), get(db.doc('app/alerts').get()), ...['leaves', 'overtime', 'meetings'].map(c => get(db.collection(c).get())), ...['org/pay', 'app/tasks', 'app/weather', 'app/devices', 'app/orders', 'app/solar', 'app/commands'].map(d => get(db.doc(d).get())), get(db.collection('visitors').get()), get(db.doc('app/facility').get()), get(db.doc('app/auto').get()), get(db.doc('app/buy').get()), get(db.doc('app/biz').get()), get(db.doc('app/papers').get()), get(db.doc('app/wages').get()), get(db.doc('app/track').get())]); if (wg?.exists) this.biz.restore(wg.data()); if (tk2?.exists) this.track.restore(tk2.data()); if (bz?.exists) this.biz.restore(bz.data()); if (pp?.exists) this.docs.restore(pp.data()); if (by?.exists) this.buy.restore(by.data()); if (au?.exists) this.auto.restore(au.data()); if (fa?.exists) this.fac.restore(fa.data()); if (vs) this.visitors.restore(vs.docs);
     if (al) { for (const i of (al.exists && al.data().seen) || []) this.seen.add(i); this.seenReady = true; }
     if (!tk || !dy || !og || !sf || !ch || !lv || !ot || !mt || !py) { this.db = null; this.emit('save', 'error'); return; }

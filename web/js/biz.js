@@ -6,20 +6,20 @@ import { addDays } from './hr.js';
 import { dateOf, minOf, taka } from './buy.js';
 
 export const FROM = '2026-07-01', LIVE = '2026-12-28'; // the books start here; from LIVE on decisions wait for the CEO
-const DAY = 1440, abs = (d, m = 0) => Date.parse(d) / 6e4 + Math.floor(m), clip = (v, n) => String(v ?? '').trim().slice(0, n), fail = c => { throw Object.assign(Error(c), { code: c }); }, uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), r100 = n => Math.round(n / 500) * 500;
+const DAY = 1440, abs = (d, m = 0) => Date.parse(d) / 6e4 + Math.floor(m), clip = (v, n) => String(v ?? '').trim().slice(0, n), fail = c => { throw Object.assign(Error(c), { code: c }); }, uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), r100 = n => Math.round(n / 50) * 50;
 export const STAGES = { lead: 'New lead', talk: 'Contacted', offer: 'Proposal sent', deal: 'Negotiation', won: 'Won', lost: 'Lost' }, CHANCE = { lead: .1, talk: .25, offer: .5, deal: .75, won: 1, lost: 0 };
 export const TSTEP = { found: 'Being read', ask: 'CEO has to decide', prep: 'Bid in preparation', sent: 'Submitted, waiting for the result', won: 'Won', lost: 'Not won', no: 'Not taking part', missed: 'Closed without a decision' };
 export const CATS = { pay: 'Salaries', rent: 'Rent', ads: 'Advertising', soft: 'Software', buy: 'Purchases (CPD)', power: 'Electricity and water', net: 'Internet and phone', travel: 'Travel', tax: 'Tax and fees', other: 'Other' };
 export const PSTEP = { open: 'Month is running', prep: 'Being prepared', check: 'Approved, being paid', ask: 'CEO has to approve', paid: 'Paid' };
 export const DOCS = ['Trade licence and tax papers', 'Bank solvency letter', 'Company profile', 'Similar work, references', 'Technical proposal', 'Price sheet', 'Signature of the CEO'];
 const CLIENTS = ['Maple Ridge Foods', 'Lakeshore Dental', 'Northwind Outfitters', 'Cedar Hill Homes', 'Harbourfront Hotels', 'Blue Spruce Bank', 'Granite Peak Gym', 'Riverbend Travel', 'Aspen Kids Wear', 'Silver Birch Coffee', 'Trillium Pharmacy', 'Kingfisher Logistics', 'Red Canoe Brewing', 'Summit Solar', 'Old Mill Bakery', 'Prairie Sky Air'];
-const WORKS = [['Brand identity', 180000], ['Website redesign', 240000], ['Social media, three months', 135000], ['Product video', 95000], ['Packaging design', 120000], ['Launch campaign', 280000], ['Mobile app', 420000], ['Search and ads setup', 85000]];
-const RETAIN = [['Maple Ridge Foods', 'Monthly marketing', 220000], ['Blue Spruce Bank', 'Brand care and design', 310000], ['Harbourfront Hotels', 'Social media', 165000], ['Trillium Pharmacy', 'Website care', 90000], ['Kingfisher Logistics', 'App maintenance', 185000], ['Summit Solar', 'Search and ads', 140000]];
-const BODIES = ['Lakeview City Council', 'Harbour Transit Authority', 'Northern Health Network', 'Pinewood School Board', 'Riverside Tourism Office', 'Granite County Library'], JOBS = [['Citizen information website', 1450000], ['Public safety campaign', 980000], ['Wayfinding and signs', 760000], ['Visitor app', 1850000], ['Annual report design', 420000], ['Social media for one year', 690000]];
-const FIX = [['rent', 'Office rent', 180000, 1], ['soft', 'Design and developer software', 62000, 3], ['net', 'Internet and phone', 14500, 5], ['power', 'Electricity and water', 38000, 10], ['tax', 'Tax and licence fees', 45000, 15], ['travel', 'Client visits, travel', 24000, 20]];
+const WORKS = [['Brand identity', 28000], ['Website redesign', 45000], ['Social media, three months', 21000], ['Product video', 16000], ['Packaging design', 14000], ['Launch campaign', 48000], ['Mobile app', 88000], ['Search and ads setup', 9500]];
+const RETAIN = [['Maple Ridge Foods', 'Monthly marketing', 22000], ['Blue Spruce Bank', 'Brand care and design', 34000], ['Harbourfront Hotels', 'Social media', 14500], ['Trillium Pharmacy', 'Website care', 6500], ['Kingfisher Logistics', 'App maintenance', 18500], ['Summit Solar', 'Search and ads', 12500]];
+const BODIES = ['Lakeview City Council', 'Harbour Transit Authority', 'Northern Health Network', 'Pinewood School Board', 'Riverside Tourism Office', 'Granite County Library'], JOBS = [['Citizen information website', 185000], ['Public safety campaign', 120000], ['Wayfinding and signs', 95000], ['Visitor app', 240000], ['Annual report design', 48000], ['Social media for one year', 84000]];
+const FIX = [['rent', 'Office rent', 24000, 1], ['soft', 'Design and developer software', 6800, 3], ['net', 'Internet and phone', 950, 5], ['power', 'Electricity and water', 3300, 10], ['tax', 'Tax and licence fees', 5200, 15], ['travel', 'Client visits, travel', 3200, 20]];
 
 export class Business {
-  constructor(sim) { this.sim = sim; this.rev = 0; this.memo = new Map(); this.last = null; this.d = { deals: {}, inv: {}, exp: {}, ten: {}, pay: {}, open: 2650000, budget: { pay: 1400000, rent: 180000, ads: 100000, soft: 65000, buy: 500000, power: 42000, net: 15000, travel: 30000, tax: 45000, other: 40000 } }; }
+  constructor(sim) { this.sim = sim; this.rev = 0; this.memo = new Map(); this.last = null; this.d = { deals: {}, inv: {}, exp: {}, ten: {}, pay: {}, open: 420000, cad: true, budget: { pay: 220000, rent: 24000, ads: 12000, soft: 7000, buy: 8000, power: 3800, net: 1000, travel: 4000, tax: 5200, other: 5000 } }; }
   // Approved salaries are kept apart, because not every login may see them.
   restore(d) { if (d) { d = structuredClone(d); this.d = { ...this.d, ...d, budget: { ...this.d.budget, ...d.budget } }; } this.rev++; this.memo.clear(); }
   save() { this.rev++; this.memo.clear(); { const { pay, ...d } = this.d; this.sim.put('app/biz', structuredClone(d)); } this.sim.emit('tick', true); }
@@ -68,7 +68,7 @@ export class Business {
   spending() {
     return this.keep('exp', () => {
       const out = [], put = (id, cat, text, sum, t, demo = true) => { if (t <= this.now && sum > 0) out.push({ id, cat, text, sum, at: t, date: dateOf(t), demo }); };
-      for (let m = FROM; m <= this.sim.date; m = addDays(m.slice(0, 8) + '28', 5).slice(0, 8) + '01') { const k = m.slice(0, 7), r = seeded('x' + k); for (const [cat, text, sum, d] of FIX) put(`x${k}${cat}`, cat, text, r100(sum * (cat === 'power' || cat === 'travel' ? .8 + r() * .4 : 1)), this.at(`${k}-${String(d).padStart(2, '0')}`, 0, cat)); for (let w = 0; w < 4; w++) put(`x${k}ads${w}`, 'ads', 'Online advertising', r100(17000 + r() * 9000), this.at(`${k}-0${4 + 0}`, w * 7, 'ads' + w)); const p = this.payroll(k); if (p.step === 'paid') put(`x${k}pay`, 'pay', `Salaries of ${this.month(k)}`, p.total, p.paid); }
+      for (let m = FROM; m <= this.sim.date; m = addDays(m.slice(0, 8) + '28', 5).slice(0, 8) + '01') { const k = m.slice(0, 7), r = seeded('x' + k); for (const [cat, text, sum, d] of FIX) put(`x${k}${cat}`, cat, text, r100(sum * (cat === 'power' || cat === 'travel' ? .8 + r() * .4 : 1)), this.at(`${k}-${String(d).padStart(2, '0')}`, 0, cat)); for (let w = 0; w < 4; w++) put(`x${k}ads${w}`, 'ads', 'Online advertising', r100(2200 + r() * 900), this.at(`${k}-0${4 + 0}`, w * 7, 'ads' + w)); const p = this.payroll(k); if (p.step === 'paid') put(`x${k}pay`, 'pay', `Salaries of ${this.month(k)}`, p.total, p.paid); }
       for (const q of this.sim.buy.list(FROM)) if (q.t.order != null && q.t.order <= this.now && !['no', 'off', 'late'].includes(q.step)) put('b' + q.id, 'buy', `${q.qty > 1 ? q.qty + ' × ' : ''}${q.en}`, q.total, q.t.order, !!q.demo); for (const [id, q] of Object.entries(this.d.exp)) put(id, q.cat, q.text, q.sum, q.at, false); return out.sort((a, b) => b.at - a.at);
     });
   }
@@ -78,13 +78,13 @@ export class Business {
 
   /* payroll: prepared on the 25th, checked on the 26th, then the CEO approves. Salaries come from the salary sheet of HR. */
   month(k) { return new Date(k + '-15T12:00').toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }); }
-  sheet(k) { return this.keep('sheet' + k, () => { const s = this.sim; if (s.hr.months().includes(k)) return s.hr.sheet(k).rows.map(r => ({ id: r.s.id, name: r.s.name, role: r.s.role, basic: r.basic || 0, ot: r.otPay, cut: r.cut, net: r.net ?? 0 })); return s.staff.filter(p => p.kind === 'human').map(p => { const b = s.hr.basic(p) || 0, r = seeded(k + p.id), ot = r100(b * r() * .04), cut = r100(b * r() * .03); return { id: p.id, name: p.name, role: p.role, basic: b, ot, cut, net: b + ot - cut }; }); }); }
+  sheet(k) { return this.keep('sheet' + k, () => { const s = this.sim; if (s.hr.months().includes(k)) return s.hr.sheet(k).rows.map(r => ({ id: r.s.id, name: r.s.name, role: r.s.role, basic: r.basic || 0, ot: r.otPay, cut: r.cut, net: r.net ?? 0 })); return s.staff.filter(p => p.kind === 'human').map(p => { const b = s.hr.basic(p) || 0, r = seeded(k + p.id), ot = Math.round(b * r() * .04), cut = Math.round(b * r() * .03); return { id: p.id, name: p.name, role: p.role, basic: b, ot, cut, net: b + ot - cut }; }); }); }
   payroll(k = this.sim.date.slice(0, 7)) {
     const o = this.d.pay[k] || {}, a = this.at(k + '-25', 0, 'pay'), b = this.at(k + '-26', 1, 'pay2'), now = this.now, past = k < LIVE.slice(0, 7), ok = past ? b + 90 : o.ok, paid = past ? this.at(k + '-28', 0, 'pay3') : ok ? ok + 15 : null;
     // What was paid stays as it was paid, also when the sheet changes afterwards.
     const rows = this.sheet(k), step = now < a ? 'open' : now < Math.min(b, a + 1e6) ? 'prep' : ok == null ? 'ask' : now < paid ? 'check' : 'paid'; return { k, step, prep: a, check: b, ok, paid, rows, total: o.total ?? rows.reduce((n, r) => n + r.net, 0), n: rows.length };
   }
-  approvePay(k = this.sim.date.slice(0, 7)) { const p = this.payroll(k); if (p.step !== 'ask') return null; this.d.pay[k] = { ok: this.now, total: p.total }; this.sim.put('app/wages', { pay: structuredClone(this.d.pay) }); this.save(); this.tell('pay', this.payroll(k)); return this.payroll(k); }
+  approvePay(k = this.sim.date.slice(0, 7)) { const p = this.payroll(k); if (p.step !== 'ask') return null; this.d.pay[k] = { ok: this.now, total: p.total, cad: true }; this.sim.put('app/wages', { pay: structuredClone(this.d.pay) }); this.save(); this.tell('pay', this.payroll(k)); return this.payroll(k); }
 
   /* tenders */
   tenders() {

@@ -1,5 +1,6 @@
 // Document analysis. The text of a file is read here for its kind, dates, amounts, names, duties and risks. With an AI connected it also writes a summary.
 // The rules below work without any AI and send nothing anywhere. Knows nothing about 3D or pages; docread.js takes the text out of the files.
+import { dollars } from './names.js';
 import { addDays } from './hr.js';
 import { nextWorkday } from './data.js';
 const clip = (v, n) => String(v ?? '').trim().slice(0, n), low = s => s.toLowerCase(), uniq = l => [...new Set(l)];
@@ -27,7 +28,7 @@ export function analyse(text, today) {
 }
 export class Papers {
   constructor(sim) { this.sim = sim; this.d = { list: {} }; this.full = new Map(); }
-  restore(d) { if (d?.list) this.d = structuredClone(d); }
+  restore(d) { if (d?.list) { this.d = structuredClone(d); for (const q of Object.values(this.d.list)) { const s = SAMPLES.find(a => a[0] === q.name); if (s && q.text !== s[1].slice(0, 6000) && /\bTk\b|165,000|1,450,000|,1080000,/.test(q.text)) Object.assign(q, { text: s[1].slice(0, 6000), a: analyse(s[1], q.date) }, q.ai ? { ai: dollars(q.ai) } : {}); } } }
   save() { const l = Object.entries(this.d.list).sort((a, b) => b[1].made - a[1].made).slice(0, 15); this.d.list = Object.fromEntries(l); this.sim.put('app/papers', structuredClone(this.d)); this.sim.emit('tick', true); }
   list() { return Object.values(this.d.list).sort((a, b) => b.made - a.made); }
   get(id) { return this.d.list[id] || null; }
@@ -57,9 +58,9 @@ export const SAMPLES = [
   ['Service agreement, Harbourfront Hotels.txt', `SERVICE AGREEMENT
 This agreement is made on 4 January 2027 between Navigate Group and Harbourfront Hotels Limited.
 1. Navigate Group will provide social media, photography and a new booking website for twelve months.
-2. Harbourfront Hotels Limited shall pay Tk 165,000 each month. Every invoice is due within 15 days.
+2. Harbourfront Hotels Limited shall pay $14,500 each month. Every invoice is due within 15 days.
 3. The booking website must be delivered by 30 April 2027. The first design is due before 5 February 2027.
-4. For every week of delay after 30 April 2027 a penalty of Tk 20,000 is taken off the next invoice.
+4. For every week of delay after 30 April 2027 a penalty of $1,500 is taken off the next invoice.
 5. Harbourfront Hotels Limited must send the photos of all rooms no later than 18 January 2027.
 6. The agreement renews automatically for one year unless one party ends it in writing 60 days before the end.
 7. Either party may terminate the agreement after a breach that is not corrected within 30 days.
@@ -67,18 +68,18 @@ This agreement is made on 4 January 2027 between Navigate Group and Harbourfront
 Contact: Contracts office, Harbourfront Hotels Limited`],
   ['Tender notice, Lakeview City Council.txt', `REQUEST FOR PROPOSALS
 Lakeview City Council invites bidders for the design and building of a citizen information website.
-The estimated value is Tk 1,450,000. Bid security of Tk 29,000 is required with the bid.
+The estimated value is $185,000. Bid security of $3,700 is required with the bid.
 Questions must be sent before 8 January 2027. The tender closes on 21 January 2027 at 3 pm. Late bids will be rejected without notice.
 Bidders shall submit the trade licence, a bank solvency letter, three references of similar work, a technical proposal and a sealed price sheet.
 The website has to be ready by 30 June 2027 and must be easy to use for people with disabilities.
 Bids are scored 70 points for the technical proposal and 30 points for the price.
 The bid security is non-refundable when a bidder withdraws after the closing date.
 Contact: Tender office, Lakeview City Council`],
-  ['Sales by service, last quarter.csv', `Service,Projects,Income Tk,Cost Tk
-Brand identity,6,1080000,610000
-Website redesign,4,960000,702000
-Social media,9,1215000,640000
-Product video,5,475000,388000
-Launch campaign,3,840000,455000
-Mobile app,1,420000,365000`],
+  ['Sales by service, last quarter.csv', `Service,Projects,Income $,Cost $
+Brand identity,6,168000,96000
+Website redesign,4,180000,131000
+Social media,9,189000,101000
+Product video,5,80000,65000
+Launch campaign,3,144000,79000
+Mobile app,1,88000,76000`],
 ];

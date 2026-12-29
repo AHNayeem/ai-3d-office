@@ -41,7 +41,7 @@ export class Desk {
   /* salary */
   basic(s) { return this.setup.pay[s.id] ?? s.pay ?? null; }
   setPay(id, n) { this.setup.pay[id] = n; this.savePay(); } setRules(r) { Object.assign(this.setup.rules, r); this.savePay(); }
-  savePay() { this.memo = {}; this.sim.put('org/pay', structuredClone(this.setup)); this.sim.emit('tick', true); }
+  savePay() { this.memo = {}; this.sim.put('org/pay', { ...structuredClone(this.setup), cad: true }); this.sim.emit('tick', true); }
   months() { const d = this.sim.date; return [0, 1, 2].map(n => { const m = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1 - n, 1, 12); return isoDay(m).slice(0, 7); }); }
   // The sheet for a month ('2026-12'). A running month is counted up to now.
   sheet(month) {

@@ -3,14 +3,14 @@
 // use comes from the energy meters (devices.js). To connect a real plant, replace power() and flow().
 import { sunAt } from './sky.js';
 
-export const PLANT = { kwp: 30, battery: 40, buy: 12, sell: 8 }; // kW of panels, kWh of battery, taka per unit
+export const PLANT = { kwp: 30, battery: 40, buy: .17, sell: .09 }; // kW of panels, kWh of battery, $ per unit
 export const STRINGS = [1, .99, .985, .92], CO2 = .6; // how well each row works; kg of CO2 for a unit from the grid
 const HALF = 30, LOSS = .87, LOW = .1, R = Math.PI / 180, TILT = 22, round = v => Math.round(v * 100) / 100;
 
 export class Solar {
   constructor(sim) { this.sim = sim; this.set = { ...PLANT }; this.memo = new Map(); this.v = 0; }
   restore(d) { if (d) for (const k of Object.keys(PLANT)) if (Number.isFinite(d[k]) && d[k] >= 0) this.set[k] = d[k]; this.v++; }
-  change(p) { this.set = { ...this.set, ...p }; this.v++; this.sim.put('app/solar', { ...this.set }); this.sim.emit('tick', true); }
+  change(p) { this.set = { ...this.set, ...p }; this.v++; this.sim.put('app/solar', { ...this.set, cad: true }); this.sim.emit('tick', true); }
   get inverter() { return this.set.kwp; } // kW at most
   cloud(date, min) { const w = this.sim.dev.wx.at(Date.parse(date + 'T00:00Z') - 216e5 + min * 6e4); return w ? Math.min(1, w.cloud / 100) : .15 + .35 * (Math.sin(Date.parse(date) / 864e5 * 2.4) + 1) / 2; }
   // What the panels give at a moment, in kW.

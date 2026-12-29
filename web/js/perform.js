@@ -1,5 +1,6 @@
 // What a command looks like: the person gets up, answers and goes to do it, where everybody can see it. Only the picture; the work itself is kept by sim.js.
 import { ROOMS, isFree, seats, chairMesh } from './plan.js';
+import { put } from './layouts.js';
 import { isSitting } from './people.js';
 
 const PRINTERS = [[27.9, 13.35, 27.9, 14.4], [6.6, 21.35, 6.6, 22.3]], MINE = 6; // MINE marks somebody who is carrying out a command
@@ -30,7 +31,7 @@ export const PERFORM = {
     if (kind === 'verandah') { const used = new Set([...this.actors.values()].flatMap(q => [q.seat, q.walk?.seat])), n = ['ver0', 'ver1', 'ver2', 'ver3', 'ver4', 'ver5', 'rail0', 'rail1'].find(k => seats[k] && !used.has(k)); if (!n) return home(), false; go(n, () => after(o.sec || 60, home)); return true; }
     if (kind === 'fix') { const p = o.room && this.standIn(o.room); if (!p) return up(() => hail(() => phone(5, home))), true; up(() => hail(() => go(p, () => { a.tap = 3; after(3.2, () => { a.tap = 0; phone(3, () => { a.tap = 2.5; after(2.6, () => hail(home)); }); }); }))); return true; }
     // a new task: answers, fetches the papers from the printer and starts at the desk
-    const P = !a.floor && PRINTERS.map(q => [Math.hypot(q[0] - a.pos.x, q[1] - a.pos.z), q]).sort((x, y) => x[0] - y[0])[0];
+    const P = !a.floor && PRINTERS.map((q, i) => i ? [...put('dev', q[0], q[1]), ...put('dev', q[2], q[3])] : q).map(q => [Math.hypot(q[0] - a.pos.x, q[1] - a.pos.z), q]).sort((x, y) => x[0] - y[0])[0];
     up(() => hail(() => talk(2.2, () => { if (!P || P[0] > 26 || a.who.svc) return home(); go({ x: P[1][0], z: P[1][1], exact: 1, f: 0 }, () => { a.face(P[1][2], P[1][3]); a.tap = 1.8; after(2.2, home); }); }))); return true;
   },
   // An announcement: everybody on this floor looks up and raises a hand, the reception says it aloud.

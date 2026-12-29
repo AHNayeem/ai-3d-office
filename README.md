@@ -359,7 +359,7 @@ All tools only read. Chats with employees and email addresses are not available 
 
 ## Office look
 
-**Settings, Office look** holds six ready models of the whole office. One click builds the office in another one: walls, front, desks, materials, roof line and the yard beside the building. It takes a few seconds and applies to everybody who uses this office. People, rooms, tasks and records stay as they are, and every feature works in every look.
+**Settings, Office look** holds six ready models of the whole office. One click builds the office in another one: walls, front, desks, materials, roof line and the yard beside the building; Executive Floor also has other room positions, a wider building and a plain light studio around it instead of the town. It takes a few seconds and applies to everybody who uses this office. People, rooms, tasks and records stay as they are, and every feature works in every look.
 
 | Look | What it is like |
 |---|---|
@@ -367,7 +367,7 @@ All tools only read. Chats with employees and email addresses are not available 
 | Timber Lodge | a wooden frame with three gables, shared desk islands, a pergola terrace |
 | Signature | dark stone, walnut and brass, a reflecting pool |
 | Brick Loft | red brick, black steel, long benches, a saw-tooth roof and a yard with lights |
-| White Wave | white curves, frameless glass, round green islands |
+| Executive Floor | a bright model of a whole floor: low white walls with navy edges, cream marble, tall glass in black frames, oak rooms, a balcony, lift and stairs before the door; from inside the walls go up to the ceiling |
 | Stone Gallery | warm travertine, walnut, dark steel edges, a stone arcade, garden steps and a glass lift |
 
 It also works by voice or text: "Change the office look to Stone Gallery".
@@ -453,6 +453,10 @@ If the AI is asked whether the data is real, it says so truthfully.
 
 ## Latest changes
 
+- 29 December 2026: "Hey Maple" wakes her more reliably. The microphone starts again by itself after a silence and when you come back to the tab, she hears her name while she speaks or works, and she also takes the name when it is written down a little differently. If she cannot listen, she now says so on the screen. Once the microphone is allowed, she listens from the start until you turn her off.
+- 29 December 2026: The Executive Floor look has deeper colours. The light is balanced for noon, evening and night, so the picture is no longer washed out. New: a green marble hall, a screen of oak battens with a display, purple panels in the meeting room, a dark coffee counter, white room labels with a coloured mark and the room size, and a first view from the front.
+- 29 December 2026: new office look **Executive Floor** in place of Garden Court: low white walls with navy edges, cream marble floor, black framed glass, its own floor plan, and a light studio around the building. An office that stood in Garden Court or White Wave now stands in Executive Floor.
+- 29 December 2026: new office look **Garden Court** in place of White Wave. It is another building: a round glass garden with a tree through all floors, green arches, a wider front and its own floor plan. An office that stood in White Wave now stands in Garden Court.
 - 29 December 2026: the auto tour plays all 15 parts to the end. It used to stop during the second part, right after it had shown the dashboard.
 - 29 December 2026: six ready office looks to choose from in **Settings, Office look**: Glass House, Timber Lodge, Signature, Brick Loft, White Wave and Stone Gallery. Also by command.
 - 29 December 2026: "Go to room" now takes you inside the room at eye level, on the right floor, with the full 360 degree view. Before, it only moved the camera above the room.

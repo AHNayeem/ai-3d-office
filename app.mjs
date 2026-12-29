@@ -9131,8 +9131,8 @@ async function writeSecretFile(path9, data) {
   const parent = await Root.ensure(TrustedPath.trust(path2.dirname(shown)), {
     replacedFiles: "owner-only"
   });
-  await lookup(stateOf(parent), [path2.basename(shown)], shown, { followLeaf: false }, async ({ dir, leaf }) => {
-    await writeViaTemp(dir, leaf, FILE_MODE, data, shown);
+  await lookup(stateOf(parent), [path2.basename(shown)], shown, { followLeaf: false }, async ({ dir, leaf: leaf2 }) => {
+    await writeViaTemp(dir, leaf2, FILE_MODE, data, shown);
     const handle = await fsp.open(dir.self(), flags("dir", true)).catch(() => void 0);
     await handle?.sync().catch(() => {
     });
@@ -9245,9 +9245,9 @@ async function lookup(state, names, shown, options, use) {
         await dir.close();
         dir = child;
       }
-      const leaf = parts2.length > floor ? parts2[parts2.length - 1] : void 0;
-      await guard2?.(parts2, dir.at(leaf ?? "."), true);
-      return await use({ dir, leaf, names: parts2 });
+      const leaf2 = parts2.length > floor ? parts2[parts2.length - 1] : void 0;
+      await guard2?.(parts2, dir.at(leaf2 ?? "."), true);
+      return await use({ dir, leaf: leaf2, names: parts2 });
     } catch (e) {
       if (errnoOf(e) === "ENOTDIR" && (!dir || i < floor))
         throw new SecureFSError("not-a-directory", "", { detail: "the root is not a directory" });
@@ -9257,8 +9257,8 @@ async function lookup(state, names, shown, options, use) {
     }
   }
 }
-async function openLeafDir({ dir, leaf }, shown) {
-  const child = await dir.open(leaf ?? ".");
+async function openLeafDir({ dir, leaf: leaf2 }, shown) {
+  const child = await dir.open(leaf2 ?? ".");
   if ("link" in child)
     throw new SecureFSError("escapes-root", shown);
   return child;
@@ -9368,10 +9368,10 @@ async function readOnlyGuard(state, shown) {
   };
 }
 function withFile(state, path9, use) {
-  return lookup(state, parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf }) => {
-    if (leaf === void 0)
+  return lookup(state, parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf: leaf2 }) => {
+    if (leaf2 === void 0)
       throw new SecureFSError("not-a-file", path9);
-    const handle = await fsp.open(dir.at(leaf), flags("file"));
+    const handle = await fsp.open(dir.at(leaf2), flags("file"));
     try {
       const st = await handle.stat();
       if (!st.isFile())
@@ -9428,10 +9428,10 @@ async function readChecked(path9, forbidden, fix) {
     await handle?.close();
   }
 }
-async function writeViaTemp(dir, leaf, mode, data, shown) {
+async function writeViaTemp(dir, leaf2, mode, data, shown) {
   const temp = tempName();
   await writeExclusive(dir, temp, mode, data, shown);
-  await fsp.rename(dir.at(temp), dir.at(leaf)).catch(async (e) => {
+  await fsp.rename(dir.at(temp), dir.at(leaf2)).catch(async (e) => {
     await fsp.unlink(dir.at(temp)).catch(() => {
     });
     throw e;
@@ -9462,10 +9462,10 @@ async function writeExclusive(dir, name, mode, data, shown, common2) {
   }
 }
 function withEntry(state, path9, use) {
-  return lookup(state, parsePath(path9), path9, { followLeaf: false, changes: true }, async ({ dir, leaf }) => {
-    if (leaf === void 0)
+  return lookup(state, parsePath(path9), path9, { followLeaf: false, changes: true }, async ({ dir, leaf: leaf2 }) => {
+    if (leaf2 === void 0)
       throw new SecureFSError("invalid-path", path9);
-    return use(dir, leaf);
+    return use(dir, leaf2);
   });
 }
 async function removeEntry(dir, name, depth = 1) {
@@ -9614,8 +9614,8 @@ var init_node3 = __esm({
       }
       /** What is at the path, or undefined if nothing is. */
       async stat(path9) {
-        return lookup(stateOf(this), parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf }) => {
-          const st = await fsp.lstat(dir.at(leaf ?? "."), { bigint: true });
+        return lookup(stateOf(this), parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf: leaf2 }) => {
+          const st = await fsp.lstat(dir.at(leaf2 ?? "."), { bigint: true });
           return { kind: kindOf(st), ...infoOf(st) };
         }).catch(absent);
       }
@@ -9680,24 +9680,24 @@ var init_node3 = __esm({
       async write(path9, data, options) {
         const state = stateOf(this);
         const replace = options.ifExists === "replace";
-        await lookup(state, parsePath(path9), path9, { followLeaf: replace, makeParents: true, changes: true }, async ({ dir, leaf }) => {
-          if (leaf === void 0)
+        await lookup(state, parsePath(path9), path9, { followLeaf: replace, makeParents: true, changes: true }, async ({ dir, leaf: leaf2 }) => {
+          if (leaf2 === void 0)
             throw new SecureFSError(replace ? "not-a-file" : "exists", path9);
-          const existing = await fsp.lstat(dir.at(leaf)).catch(ignore("ENOENT"));
+          const existing = await fsp.lstat(dir.at(leaf2)).catch(ignore("ENOENT"));
           if (existing && !replace)
             throw new SecureFSError("exists", path9);
           if (existing && !existing.isFile())
             throw new SecureFSError("not-a-file", path9);
           const mode = state.keepPermissions && existing ? existing.mode & 511 : FILE_MODE;
-          await (replace ? writeViaTemp : writeExclusive)(dir, leaf, mode, data, path9);
+          await (replace ? writeViaTemp : writeExclusive)(dir, leaf2, mode, data, path9);
         });
       }
       /** Removes a file or a link. */
       async remove(path9) {
-        await withEntry(stateOf(this), path9, async (dir, leaf) => {
-          if ((await fsp.lstat(dir.at(leaf))).isDirectory())
+        await withEntry(stateOf(this), path9, async (dir, leaf2) => {
+          if ((await fsp.lstat(dir.at(leaf2))).isDirectory())
             throw new SecureFSError("not-a-file", path9);
-          await fsp.unlink(dir.at(leaf));
+          await fsp.unlink(dir.at(leaf2));
         });
       }
       /**
@@ -9705,7 +9705,7 @@ var init_node3 = __esm({
        * The root itself is refused, and so is a directory more than 128 levels down.
        */
       async removeTree(path9) {
-        await withEntry(stateOf(this), path9, (dir, leaf) => removeEntry(dir, leaf)).catch((e) => {
+        await withEntry(stateOf(this), path9, (dir, leaf2) => removeEntry(dir, leaf2)).catch((e) => {
           if (e.code !== "not-found")
             throw e;
         });
@@ -9713,14 +9713,14 @@ var init_node3 = __esm({
       /** Moves a file or directory. Refuses if the destination exists. */
       async rename(from, to) {
         const state = stateOf(this);
-        await withEntry(state, from, async (dir, leaf) => {
-          await fsp.lstat(dir.at(leaf));
+        await withEntry(state, from, async (dir, leaf2) => {
+          await fsp.lstat(dir.at(leaf2));
           await lookup(state, parsePath(to), to, { followLeaf: false, makeParents: true, changes: true }, async (target) => {
             if (target.leaf === void 0)
               throw new SecureFSError("exists", to);
             if (await fsp.lstat(target.dir.at(target.leaf)).catch(ignore("ENOENT")))
               throw new SecureFSError("exists", to);
-            await fsp.rename(dir.at(leaf), target.dir.at(target.leaf));
+            await fsp.rename(dir.at(leaf2), target.dir.at(target.leaf));
           });
         });
       }
@@ -9745,13 +9745,13 @@ var init_node3 = __esm({
             const staged = { ...state, floor: [...names.slice(0, -1), temp] };
             for await (const entry of entries) {
               const options = { followLeaf: false, makeParents: true, onMkdir: count2 };
-              await lookup(staged, parsePath(entry.path), entry.path, options, async ({ dir: dir2, leaf }) => {
-                if (leaf === void 0)
+              await lookup(staged, parsePath(entry.path), entry.path, options, async ({ dir: dir2, leaf: leaf2 }) => {
+                if (leaf2 === void 0)
                   throw new SecureFSError("invalid-path", entry.path);
                 if (entry.kind === "dir")
-                  return fsp.mkdir(dir2.at(leaf), { mode: DIR_MODE }).then(count2, ignore("EEXIST"));
+                  return fsp.mkdir(dir2.at(leaf2), { mode: DIR_MODE }).then(count2, ignore("EEXIST"));
                 count2();
-                await writeExclusive(dir2, leaf, entry.executable ? EXECUTABLE_MODE : FILE_MODE, entry.content, entry.path, budget);
+                await writeExclusive(dir2, leaf2, entry.executable ? EXECUTABLE_MODE : FILE_MODE, entry.content, entry.path, budget);
               });
             }
             await fsp.rename(dir.at(temp), dir.at(name));
@@ -9803,8 +9803,8 @@ var init_node3 = __esm({
        */
       async pathForSubprocess(path9) {
         const state = stateOf(this);
-        return lookup(state, parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf, names }) => {
-          await fsp.lstat(dir.at(leaf ?? "."));
+        return lookup(state, parsePath(path9), path9, { followLeaf: true }, async ({ dir, leaf: leaf2, names }) => {
+          await fsp.lstat(dir.at(leaf2 ?? "."));
           return new SubprocessPath(construct, path2.join(await fsp.realpath(state.top), ...names));
         });
       }
@@ -48204,8 +48204,8 @@ var require_depd = __commonJS({
         throw new TypeError("argument namespace is required");
       }
       var stack = getStack();
-      var site = callSiteLocation(stack[1]);
-      var file3 = site[0];
+      var site2 = callSiteLocation(stack[1]);
+      var file3 = site2[0];
       function deprecate2(message) {
         log2.call(deprecate2, message);
       }
@@ -48236,7 +48236,7 @@ var require_depd = __commonJS({
       var str2 = process.env.TRACE_DEPRECATION || "";
       return containsNamespace(str2, namespace);
     }
-    function log2(message, site) {
+    function log2(message, site2) {
       var haslisteners = eehaslisteners(process, "deprecation");
       if (!haslisteners && this._ignored) {
         return;
@@ -48249,8 +48249,8 @@ var require_depd = __commonJS({
       var seen2 = false;
       var stack = getStack();
       var file3 = this._file;
-      if (site) {
-        depSite = site;
+      if (site2) {
+        depSite = site2;
         callSite = callSiteLocation(stack[1]);
         callSite.name = depSite.name;
         file3 = callSite[0];
@@ -48295,16 +48295,16 @@ var require_depd = __commonJS({
       if (callSite.isEval()) {
         file3 = callSite.getEvalOrigin() + ", " + file3;
       }
-      var site = [file3, line, colm];
-      site.callSite = callSite;
-      site.name = callSite.getFunctionName();
-      return site;
+      var site2 = [file3, line, colm];
+      site2.callSite = callSite;
+      site2.name = callSite.getFunctionName();
+      return site2;
     }
-    function defaultMessage(site) {
-      var callSite = site.callSite;
-      var funcName = site.name;
+    function defaultMessage(site2) {
+      var callSite = site2.callSite;
+      var funcName = site2.name;
       if (!funcName) {
-        funcName = "<anonymous@" + formatLocation(site) + ">";
+        funcName = "<anonymous@" + formatLocation(site2) + ">";
       }
       var context2 = callSite.getThis();
       var typeName = context2 && callSite.getTypeName();
@@ -48367,8 +48367,8 @@ var require_depd = __commonJS({
       }
       var args2 = createArgumentsString(fn.length);
       var stack = getStack();
-      var site = callSiteLocation(stack[1]);
-      site.name = fn.name;
+      var site2 = callSiteLocation(stack[1]);
+      site2.name = fn.name;
       var deprecatedfn = new Function(
         "fn",
         "log",
@@ -48376,7 +48376,7 @@ var require_depd = __commonJS({
         "message",
         "site",
         '"use strict"\nreturn function (' + args2 + ") {log.call(deprecate, message, site)\nreturn fn.apply(this, arguments)\n}"
-      )(fn, log2, this, message, site);
+      )(fn, log2, this, message, site2);
       return deprecatedfn;
     }
     function wrapproperty(obj, prop, message) {
@@ -48392,8 +48392,8 @@ var require_depd = __commonJS({
       }
       var deprecate2 = this;
       var stack = getStack();
-      var site = callSiteLocation(stack[1]);
-      site.name = prop;
+      var site2 = callSiteLocation(stack[1]);
+      site2.name = prop;
       if ("value" in descriptor) {
         descriptor = convertDataDescriptorToAccessor(obj, prop, message);
       }
@@ -48401,13 +48401,13 @@ var require_depd = __commonJS({
       var set2 = descriptor.set;
       if (typeof get === "function") {
         descriptor.get = function getter() {
-          log2.call(deprecate2, message, site);
+          log2.call(deprecate2, message, site2);
           return get.apply(this, arguments);
         };
       }
       if (typeof set2 === "function") {
         descriptor.set = function setter() {
-          log2.call(deprecate2, message, site);
+          log2.call(deprecate2, message, site2);
           return set2.apply(this, arguments);
         };
       }
@@ -66583,20 +66583,20 @@ var require_parse = __commonJS({
         var parentKey = chain.slice(0, -1).join("");
         currentArrayLength = Array.isArray(val) && val[parentKey] ? val[parentKey].length : 0;
       }
-      var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
-      if (leaf !== val && isArray2(leaf) && leaf.length > options.arrayLimit) {
-        leaf = utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+      var leaf2 = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
+      if (leaf2 !== val && isArray2(leaf2) && leaf2.length > options.arrayLimit) {
+        leaf2 = utils.combine([], leaf2, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
       }
       for (var i = chain.length - 1; i >= 0; --i) {
         var obj;
         var root2 = chain[i];
         if (root2 === "[]" && options.parseArrays) {
-          if (utils.isOverflow(leaf)) {
-            obj = leaf;
+          if (utils.isOverflow(leaf2)) {
+            obj = leaf2;
           } else {
-            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.isPrimitive(leaf) && options.arrayLimit >= 1 ? [leaf] : utils.combine(
+            obj = options.allowEmptyArrays && (leaf2 === "" || options.strictNullHandling && leaf2 === null) ? [] : utils.isPrimitive(leaf2) && options.arrayLimit >= 1 ? [leaf2] : utils.combine(
               [],
-              leaf,
+              leaf2,
               options.arrayLimit,
               options.plainObjects,
               options.throwOnLimitExceeded
@@ -66609,22 +66609,22 @@ var require_parse = __commonJS({
           var index = parseInt(decodedRoot, 10);
           var isValidArrayIndex = !isNaN(index) && root2 !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays;
           if (!options.parseArrays && decodedRoot === "") {
-            obj[0] = leaf;
+            obj[0] = leaf2;
           } else if (isValidArrayIndex && index < options.arrayLimit) {
             obj = [];
-            obj[index] = leaf;
+            obj[index] = leaf2;
           } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           } else if (isValidArrayIndex) {
-            obj[index] = leaf;
+            obj[index] = leaf2;
             utils.markOverflow(obj, index);
           } else if (decodedRoot !== "__proto__") {
-            obj[decodedRoot] = leaf;
+            obj[decodedRoot] = leaf2;
           }
         }
-        leaf = obj;
+        leaf2 = obj;
       }
-      return leaf;
+      return leaf2;
     };
     var splitKeyIntoSegments = function splitKeyIntoSegments2(originalKey, options) {
       var key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey;
@@ -129756,6 +129756,14 @@ var _e = new Euler();
 var _v = new Vector3();
 var _s = new Vector3(1, 1, 1);
 
+// web/js/layouts.js
+var STD = { id: "std", x0: 0, x1: 36, lift: 10.6, rooms: {} };
+var site = STD;
+var put = (room, x, z2) => {
+  const t = site.rooms[room];
+  return t ? [t[0] * x + t[1], (t[3] || 1) * z2 + t[2]] : [x, z2];
+};
+
 // web/js/canada.js
 var STEPS = [[45, -863], [-111, -98], [-859, 151], [116, -320], [-20, -73], [-941, -762], [212, -99], [34, -79], [-186, -572], [542, 115], [73, -38], [105, -247], [423, 454], [111, -57], [-204, -1052], [327, 189], [91, -27], [332, -652], [332, 652], [91, 27], [327, -189], [-204, 1052], [111, 57], [423, -454], [105, 247], [73, 38], [542, -115], [-186, 572], [34, 79], [212, 99], [-941, 762], [-20, 73], [116, 320], [-859, -151], [-111, 98], [45, 863]];
 var LEAF = (() => {
@@ -129771,10 +129779,10 @@ var LOOKS = [
   { id: "timber", name: "Timber Lodge", line: "Wooden frame with three gables, sage and linen", words: "A Canadian timber building. Slatted wooden walls, teams at shared islands, a pergola terrace with a fire bowl.", sw: ["#c99257", "#f4efe6", "#7f9a86", "#d9b27c"], build: "slat", desks: "islands", crown: "gables", yard: "pergola", counter: "slats" },
   { id: "signature", name: "Signature", line: "Dark stone, walnut and brass", words: "A quiet head office. Fluted glass on walnut, brass lines, leather chairs, a stone reception and a reflecting pool.", sw: ["#2b2e31", "#5a3a28", "#c8a468", "#2f5d50"], build: "brass", desks: "suite", crown: "canopy", yard: "pool", counter: "stone", night: 1.6 },
   { id: "loft", name: "Brick Loft", line: "Red brick, black steel, cognac leather", words: "An old factory made new. Brick walls, steel grid windows, long benches, a saw-tooth roof and a yard with lights.", sw: ["#a4543c", "#1b1d20", "#a9a6a0", "#a5622f"], build: "grid", desks: "bench", crown: "sawtooth", yard: "garden", counter: "brick", night: 0.9 },
-  { id: "white", name: "White Wave", line: "White curves, frameless glass, soft coral", words: "Light and futuristic. Walls without frames, a white ribbon along the roof, round green islands and a halo of light over the reception.", sw: ["#ffffff", "#e9eceb", "#2bb3a6", "#ef8a6f"], build: "pure", desks: "wave", crown: "ribbon", yard: "plaza", counter: "white" },
+  { id: "exec", name: "Executive Floor", line: "White walls with a navy edge, cream marble, oak", words: "A bright model of a real floor. Low white walls with navy edges, cream marble, tall glass in black frames, oak rooms for the director and the meetings, a balcony, and the lift and stairs before the door.", sw: ["#1b2f63", "#f4f1ea", "#e8dcc6", "#d9a441"], counter: "marble", plan: "exec", tone: { expo: 1, rich: 0.55, day: 2.1, lamp: [0.25, 1.05], inside: 0.5, open: 0.2 } },
   { id: "gallery", name: "Stone Gallery", line: "Warm travertine, walnut and midnight steel", words: "Bright like a gallery. Honey coloured stone floors, crisp white walls with dark edges, walnut slats, a stone arcade, and garden steps with a glass lift.", sw: ["#e6d3b3", "#f7f5f0", "#6b4730", "#17223a"], build: "fine", desks: "pods", crown: "arcade", yard: "steps", counter: "flute" }
 ];
-var lookOf = (id2) => LOOKS.find((l) => l.id === id2) || LOOKS[0];
+var lookOf = (id2) => LOOKS.find((l) => l.id === (id2 === "white" || id2 === "court" ? "exec" : id2)) || LOOKS[0];
 
 // web/js/models.js
 var PLANS = {
@@ -129803,11 +129811,15 @@ var ROOMS = [
   { id: "recep", en: "Reception", bn: "\u09B0\u09BF\u09B8\u09C7\u09AA\u09B6\u09A8", r: [19.6, 13.4, 27.4, 23], floor: null, cam: [25.6, 5.6, 28.4] },
   { id: "lounge", en: "Lounge", bn: "\u09B2\u09BE\u0989\u099E\u09CD\u099C", r: [28.2, 15, 36, 22.6], floor: "oakFloor", cam: [29.6, 6.4, 29.4] }
 ];
+for (const o of ROOMS) {
+  o.std = { r: o.r, also: o.also, cam: o.cam };
+  o.m2 = [o.r, o.also].reduce((n, r) => r ? n + (r[2] - r[0]) * (r[3] - r[1]) : n, 0);
+}
 var nums = (p, n) => Array.from({ length: n }, (_, i) => p + i);
 var GROUND = [{ id: "dev", room: "dev", seats: nums("dev", 9) }, { id: "fin", room: "fin", seats: nums("fin", 3) }, { id: "work", room: "work", seats: nums("desk", 6) }, { id: "admin", room: "hr", seats: ["hr0", "it0"] }, { id: "lounge", room: "lounge", seats: nums("flex", 6) }];
 var UPPER = [[0, 0, 9.4, 10], [11.8, 0, 23.8, 10], [24, 0, 36, 10], [0, 12.6, 11.8, 23], [12, 12.6, 23.8, 23], [24, 12.6, 36, 23]];
-var cols = (r) => Math.floor((r[2] - r[0] - 0.4) / 2.8);
-var slotsOf = (n, fid) => n === 0 ? GROUND : UPPER.map((r, k) => ({ id: `${fid}-${k}`, room: `${fid}-${k}`, r, seats: nums(`${fid}-${k}-`, cols(r) * 3) }));
+var cols = (k) => Math.floor((UPPER[k][2] - UPPER[k][0] - 0.4) / 2.8);
+var slotsOf = (n, fid) => n === 0 ? GROUND : UPPER.map((r, k) => ({ id: `${fid}-${k}`, room: `${fid}-${k}`, r: (site.upper || UPPER)[k], m2: (r[2] - r[0]) * (r[3] - r[1]), seats: nums(`${fid}-${k}-`, cols(k) * 3) }));
 var isOffice = (n) => /\bcto\b|technology officer/i.test(n || "");
 var seats = {};
 var C = 0.2;
@@ -130050,7 +130062,7 @@ var Org = class extends EventTarget {
     if (s.kind === "human" && s.svc) fail2("jobFixed");
     if (s.kind === "human" && J2?.svc) fail2("jobRobot");
     const was = jobOf(s), old = { duty: s.duty, dutyBn: s.dutyBn, role: s.role, roleBn: s.roleBn }, at2 = this.now?.() || { date: "", min: 0 }, out = [];
-    const put = (q, k, t, seat, dock) => {
+    const put2 = (q, k, t, seat, dock) => {
       const N = JOBS[k], rob = q.kind === "robot";
       Object.assign(q, { job: k, jobFrom: at2.date, jobAt: at2.min, duty: t.duty || N?.duty[0] || "", dutyBn: t.dutyBn || t.duty || N?.duty[1] || "", role: t.role || N?.role[0] || q.role, roleBn: t.roleBn || t.role || N?.role[1] || q.roleBn, edited: true });
       delete q.skillList;
@@ -130065,14 +130077,14 @@ var Org = class extends EventTarget {
       const o = J2?.one && this.staff.find((q) => q !== s && q.kind === "robot" && jobOf(q) === key), a = [s.seat, s.dock];
       if (o) {
         const b = [o.seat, o.dock];
-        put(s, key, own2, ...b);
-        put(o, was || "own", was && was !== "own" ? {} : old, ...a);
+        put2(s, key, own2, ...b);
+        put2(o, was || "own", was && was !== "own" ? {} : old, ...a);
       } else {
         const taken2 = new Set(this.staff.filter((q) => q !== s).map((q) => q.seat)), desk = s.svc ? null : s.seat, seat = J2?.svc === "serve" ? ["serve2", "serve3", "serve4"].find((k) => !taken2.has(k)) || "serve4" : J2?.svc === "clean" ? s.dock : J2?.svc === "host" ? "recep" : J2?.svc === "note" ? "note" : desk || this.freeSeat();
         if (!seat) fail2("desks");
-        put(s, key, own2, seat, s.dock);
+        put2(s, key, own2, seat, s.dock);
       }
-    } else put(s, key, own2);
+    } else put2(s, key, own2);
     this.changed("people");
     for (const q of out) this.saveStaff(q);
     return out;
@@ -130530,19 +130542,19 @@ var KINDS = ["lounge", "meet", "lib", "cafe"];
 function roomsOf(org) {
   const by = new Map(org.depts.map((d) => [d.slot, d])), first3 = org.slots(org.floors[0].id), out = ROOMS.filter((o) => !o.f).map((o) => {
     const q = first3.find((s) => s.room === o.id), d = q && by.get(q.id), std = d?.id === "admin" && q.id === "admin" && d.en.startsWith("HR,"), n = !q ? [o.en, o.bn] : std ? ["HR and Admin", "\u098F\u0987\u099A\u0986\u09B0 \u0993 \u0985\u09CD\u09AF\u09BE\u09A1\u09AE\u09BF\u09A8"] : d ? [d.en, d.bn] : FREE2[q.id === "lounge" || q.id === "work" ? q.id : "empty"];
-    return { id: o.id, f: 0, en: n[0], bn: n[1], r: o.r, also: o.also, dept: d?.id, kind: o.id, seats: q?.seats || [] };
+    return { id: o.id, f: 0, en: n[0], bn: n[1], r: o.r, also: o.also, m2: o.m2, dept: d?.id, kind: o.id, seats: q?.seats || [] };
   });
   org.floors.slice(1).forEach((f, i) => {
     let e = i;
     const spare = org.slots(f.id).filter((q) => !by.get(q.id)), xp = i ? null : (spare[3] || spare.at(-1))?.id;
     for (const q of org.slots(f.id)) {
       const d = by.get(q.id), kind = d ? null : q.id === xp ? (e++, "xp") : KINDS[e++ % 4], n = d ? [d.en, d.bn] : FREE2[kind];
-      out.push({ id: q.id, f: i + 1, en: n[0], bn: n[1], r: q.r, dept: d?.id, kind, seats: q.seats });
+      out.push({ id: q.id, f: i + 1, en: n[0], bn: n[1], r: q.r, m2: q.m2, dept: d?.id, kind, seats: q.seats });
     }
   });
   return out;
 }
-var area2 = (o) => [o.r, o.also].reduce((n, r) => r ? n + (r[2] - r[0]) * (r[3] - r[1]) : n, 0);
+var area2 = (o) => o.m2 ?? [o.r, o.also].reduce((n, r) => r ? n + (r[2] - r[0]) * (r[3] - r[1]) : n, 0);
 var DOORS = [["main", "recep", 23.2, 22.8, "Main entrance", "\u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F"], ["dev", "dev", 9.6, 8.7], ["dev2", "dev", 9.6, 18.3], ["it", "it", 9.6, 2.4], ["hr", "hr", 15.5, 5], ["meet", "meet", 29.5, 4.7], ["fin", "fin", 28.2, 11.3], ["ceo", "ceo", 19.2, 14.7]];
 var ALWAYS = ["it", "fin", "ceo"];
 var FACES = [["main", "recep", 21.85, 21.2, "Face and card terminal, main entrance", "\u09AB\u09C7\u09B8 \u0993 \u0995\u09BE\u09B0\u09CD\u09A1 \u099F\u09BE\u09B0\u09CD\u09AE\u09BF\u09A8\u09BE\u09B2, \u09AE\u09C7\u0987\u09A8 \u0997\u09C7\u099F"], ["dev", "dev", 9.7, 9.56], ["dev2", "dev", 9.72, 19.16], ["it", "it", 9.72, 3.36], ["hr", "hr", 16.36, 5.1], ["meet", "meet", 30.36, 4.8], ["fin", "fin", 28.1, 12.16], ["ceo", "ceo", 19.3, 15.56], ["work", "work", 18.05, 9.3]];
@@ -130616,7 +130628,7 @@ var Devices = class {
     return !!this.get("alarm", false);
   }
   get rooms() {
-    const o = this.sim.org, k = JSON.stringify([o.floors.map((f) => f.id), o.depts.map((d) => [d.id, d.slot, d.floor, d.en, d.bn])]);
+    const o = this.sim.org, k = JSON.stringify([site.id, o.floors.map((f) => f.id), o.depts.map((d) => [d.id, d.slot, d.floor, d.en, d.bn])]);
     if (this.rk !== k) {
       this.rk = k;
       this.rl = roomsOf(o);
@@ -130645,7 +130657,7 @@ var Devices = class {
   // Follows one day in steps of five minutes: who is where, lights, AC, temperature and electricity.
   run(day2, upto) {
     const sim = this.sim, o = sim.org, R3 = this.rooms, today = day2.date === sim.date, n = Math.floor(upto / STEP), at2 = new Map(R3.map((r, i) => [r.id, i])), zero = () => R3.map(() => new Uint8Array(n + 1)), here2 = zero(), desk = zero(), bots = zero(), cook = new Uint8Array(n + 1), meets = sim.hr.meetings(day2.date), off3 = meets.length === 0 && !Object.keys(day2.att).length;
-    const put = (s, act, i) => {
+    const put2 = (s, act, i) => {
       const r = at2.get(this.place(s, act, i * STEP, meets));
       if (r === void 0) return;
       if (s.kind === "robot") {
@@ -130661,7 +130673,7 @@ var Devices = class {
       if (!a) continue;
       a.seg.forEach(([act, from, to], j) => {
         const end = today && j === a.seg.length - 1 && a.out == null ? upto : Math.min(to, upto);
-        if (act !== "off") for (let i = Math.ceil(from / STEP); i <= n && i * STEP <= end; i++) put(s, act, i);
+        if (act !== "off") for (let i = Math.ceil(from / STEP); i <= n && i * STEP <= end; i++) put2(s, act, i);
       });
     }
     if (!off3) for (let i = Math.ceil((o.open + 2) / STEP); i <= n && i * STEP < o.close + 28; i++) here2[at2.get(meets.find((q) => i * STEP >= q.start && i * STEP < q.end && q.people.includes("ceo"))?.room || "ceo")][i]++;
@@ -130741,11 +130753,12 @@ var Devices = class {
   }
   /* the devices themselves */
   list() {
-    const R3 = this.rooms, clean2 = this.sim.staff.filter((s) => s.svc === "clean"), k = clean2.map((s) => s.id + s.name).join();
+    const R3 = this.rooms, clean2 = this.sim.staff.filter((s) => s.svc === "clean"), k = site.id + clean2.map((s) => s.id + s.name).join();
     if (this.dl && this.dk === k) return this.dl;
     this.dk = k;
     const l = [], add = (type, id2, room, x, z2, en, bn, y = 3, more) => {
       const o = this.room(room);
+      if (!o?.f && type !== "solar" && id2 !== "button:lift" && !/^(presence|light|ac|smoke):/.test(id2)) [x, z2] = put(room, x, z2);
       l.push({ type, id: id2, room, f: o?.f || 0, x, y, z: z2, name: en ? [en, bn] : [o.en, o.bn], ...more });
     };
     for (const o of R3) {
@@ -130767,7 +130780,7 @@ var Devices = class {
     add("solar", "solar:battery", "it", 5.6, -5, "Battery", "\u09AC\u09CD\u09AF\u09BE\u099F\u09BE\u09B0\u09BF", 1.9);
     add("safety", "panel:fire", "recep", 21.2, 22.3, "Fire alarm panel", "\u09AB\u09BE\u09AF\u09BC\u09BE\u09B0 \u0985\u09CD\u09AF\u09BE\u09B2\u09BE\u09B0\u09CD\u09AE \u09AA\u09CD\u09AF\u09BE\u09A8\u09C7\u09B2", 2.2);
     add("safety", "button:main", "recep", 25, 22.4, "Emergency button, entrance", "\u099C\u09B0\u09C1\u09B0\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE, \u09AA\u09CD\u09B0\u09AC\u09C7\u09B6\u09AA\u09A5", 1.6);
-    add("safety", "button:lift", "it", 10, 3.6, "Emergency button, lift", "\u099C\u09B0\u09C1\u09B0\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE, \u09B2\u09BF\u09AB\u099F", 1.6);
+    add("safety", "button:lift", "it", site.lift - 0.6, 3.6, "Emergency button, lift", "\u099C\u09B0\u09C1\u09B0\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE, \u09B2\u09BF\u09AB\u099F", 1.6);
     this.sim.org.floors.slice(1).forEach((q, i) => {
       const f = i + 1, S = R3.filter((o) => o.f === f), at2 = S[0].id, F2 = [`floor ${f + 1}`, `${digits(f + 1)} \u09A4\u09B2\u09BE`], up = { f };
       for (const o of S) {
@@ -130782,7 +130795,7 @@ var Devices = class {
       add("camera", "cam:" + q.id, at2, 11, 11.3, `Corridor, ${F2[0]}`, `\u0995\u09B0\u09BF\u09A1\u09CB\u09B0, ${F2[1]}`, 2.8, up);
       add("network", "net:wifi-" + q.id, at2, 20, 11.3, `Wi-Fi, ${F2[0]}`, `\u0993\u09AF\u09BC\u09BE\u0987\u09AB\u09BE\u0987, ${F2[1]}`, 2.95, { ...up, floor: f });
       add("energy", "meter:" + q.id, at2, 13.4, 11.3, `Meter, ${F2[0]}`, `\u09AE\u09BF\u099F\u09BE\u09B0, ${F2[1]}`, 2.4, { ...up, floor: f });
-      add("safety", "button:" + q.id, at2, 10.8, 3.6, `Emergency button, ${F2[0]}`, `\u099C\u09B0\u09C1\u09B0\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE, ${F2[1]}`, 1.6, up);
+      add("safety", "button:" + q.id, at2, site.lift + 0.2, 3.6, `Emergency button, ${F2[0]}`, `\u099C\u09B0\u09C1\u09B0\u09BF \u09AC\u09CB\u09A4\u09BE\u09AE, ${F2[1]}`, 1.6, up);
     });
     for (const s of clean2) add("vacuum", "vac:" + s.id, "it", 5.4, 5.2, s.name, s.name, 1.1, { who: s.id });
     return this.dl = l;
@@ -132760,7 +132773,7 @@ var Business = class {
   /* accounting: what clients owe and what was spent */
   invoices() {
     return this.keep("inv", () => {
-      const out = [], put = (id2, client, text3, sum, t, demo = true) => {
+      const out = [], put2 = (id2, client, text3, sum, t, demo = true) => {
         if (t > this.now) return;
         const r = seeded("p" + id2), o = this.d.inv[id2] || {}, date6 = dateOf(t), due = addDays(date6, 15);
         let paid = demo ? this.at(date6, r() < 0.66 ? 4 + Math.floor(r() * 11) : 20 + Math.floor(r() * 28), id2) : null;
@@ -132769,10 +132782,10 @@ var Business = class {
         const ok = paid != null && paid <= this.now;
         out.push({ id: id2, no: `INV-${date6.slice(2, 4)}${date6.slice(5, 7)}-${String(Math.floor(seeded("n" + id2)() * 900) + 100)}`, client, text: text3, sum, date: date6, at: t, due, paid: ok ? paid : null, nudge: o.nudge, state: ok ? "paid" : this.sim.date > due ? "over" : "open", late: !ok && this.sim.date > due ? Math.round((abs2(this.sim.date) - abs2(due)) / DAY2) : 0, demo });
       };
-      for (let m = FROM2; m <= this.sim.date; m = addDays(m.slice(0, 8) + "28", 5).slice(0, 8) + "01") RETAIN.forEach(([c, w, s], i) => put(`r${m.slice(0, 7).replace("-", "")}${i}`, c, w, s, this.at(m, 0, "r" + i)));
-      for (const q of this.deals()) if (q.stage === "won") put("i" + q.id, q.client, q.work, q.value, q.at + 25, true);
-      for (const q of this.tenders()) if (q.step === "won") put("i" + q.id, q.body, `${q.title}, first part`, r100(q.value * 0.25), q.end + 30, true);
-      for (const [id2, q] of Object.entries(this.d.inv)) if (q.client) put(id2, q.client, q.text, q.sum, q.at, false);
+      for (let m = FROM2; m <= this.sim.date; m = addDays(m.slice(0, 8) + "28", 5).slice(0, 8) + "01") RETAIN.forEach(([c, w, s], i) => put2(`r${m.slice(0, 7).replace("-", "")}${i}`, c, w, s, this.at(m, 0, "r" + i)));
+      for (const q of this.deals()) if (q.stage === "won") put2("i" + q.id, q.client, q.work, q.value, q.at + 25, true);
+      for (const q of this.tenders()) if (q.step === "won") put2("i" + q.id, q.body, `${q.title}, first part`, r100(q.value * 0.25), q.end + 30, true);
+      for (const [id2, q] of Object.entries(this.d.inv)) if (q.client) put2(id2, q.client, q.text, q.sum, q.at, false);
       return out.sort((a, b) => b.at - a.at);
     });
   }
@@ -132807,18 +132820,18 @@ var Business = class {
   }
   spending() {
     return this.keep("exp", () => {
-      const out = [], put = (id2, cat, text3, sum, t, demo = true) => {
+      const out = [], put2 = (id2, cat, text3, sum, t, demo = true) => {
         if (t <= this.now && sum > 0) out.push({ id: id2, cat, text: text3, sum, at: t, date: dateOf(t), demo });
       };
       for (let m = FROM2; m <= this.sim.date; m = addDays(m.slice(0, 8) + "28", 5).slice(0, 8) + "01") {
         const k = m.slice(0, 7), r = seeded("x" + k);
-        for (const [cat, text3, sum, d] of FIX2) put(`x${k}${cat}`, cat, text3, r100(sum * (cat === "power" || cat === "travel" ? 0.8 + r() * 0.4 : 1)), this.at(`${k}-${String(d).padStart(2, "0")}`, 0, cat));
-        for (let w = 0; w < 4; w++) put(`x${k}ads${w}`, "ads", "Online advertising", r100(17e3 + r() * 9e3), this.at(`${k}-0${4 + 0}`, w * 7, "ads" + w));
+        for (const [cat, text3, sum, d] of FIX2) put2(`x${k}${cat}`, cat, text3, r100(sum * (cat === "power" || cat === "travel" ? 0.8 + r() * 0.4 : 1)), this.at(`${k}-${String(d).padStart(2, "0")}`, 0, cat));
+        for (let w = 0; w < 4; w++) put2(`x${k}ads${w}`, "ads", "Online advertising", r100(17e3 + r() * 9e3), this.at(`${k}-0${4 + 0}`, w * 7, "ads" + w));
         const p = this.payroll(k);
-        if (p.step === "paid") put(`x${k}pay`, "pay", `Salaries of ${this.month(k)}`, p.total, p.paid);
+        if (p.step === "paid") put2(`x${k}pay`, "pay", `Salaries of ${this.month(k)}`, p.total, p.paid);
       }
-      for (const q of this.sim.buy.list(FROM2)) if (q.t.order != null && q.t.order <= this.now && !["no", "off", "late"].includes(q.step)) put("b" + q.id, "buy", `${q.qty > 1 ? q.qty + " \xD7 " : ""}${q.en}`, q.total, q.t.order, !!q.demo);
-      for (const [id2, q] of Object.entries(this.d.exp)) put(id2, q.cat, q.text, q.sum, q.at, false);
+      for (const q of this.sim.buy.list(FROM2)) if (q.t.order != null && q.t.order <= this.now && !["no", "off", "late"].includes(q.step)) put2("b" + q.id, "buy", `${q.qty > 1 ? q.qty + " \xD7 " : ""}${q.en}`, q.total, q.t.order, !!q.demo);
+      for (const [id2, q] of Object.entries(this.d.exp)) put2(id2, q.cat, q.text, q.sum, q.at, false);
       return out.sort((a, b) => b.at - a.at);
     });
   }
@@ -132951,16 +132964,16 @@ var Business = class {
   /* once a minute, with the automation: says what has changed */
   minute() {
     if (this.sim.replay) return;
-    const old = this.last, now2 = {}, put = (k, q, s) => {
+    const old = this.last, now2 = {}, put2 = (k, q, s) => {
       now2[k + q.id] = s;
       if (old && old[k + q.id] !== s && (old[k + q.id] || q.at === void 0 || this.now - (q.at ?? 0) < 30)) this.tell(k, q);
     };
     this.rev++;
-    for (const q of this.deals()) put("deal", q, q.stage);
-    for (const q of this.invoices()) put("inv", q, q.state);
-    for (const q of this.tenders()) put("ten", q, q.step);
+    for (const q of this.deals()) put2("deal", q, q.stage);
+    for (const q of this.invoices()) put2("inv", q, q.state);
+    for (const q of this.tenders()) put2("ten", q, q.step);
     const p = this.payroll();
-    put("pay", { ...p, id: p.k }, p.step);
+    put2("pay", { ...p, id: p.k }, p.step);
     this.last = now2;
   }
   tell(k, q) {
@@ -134093,20 +134106,20 @@ var Mailer = class {
   }
   async tick(pageOpen) {
     if (pageOpen) return;
-    const s = await this.engine.now(), get = (id2) => this.store.get("meetings", id2), put = (id2, v) => this.store.put("meetings", id2, tidy(v));
+    const s = await this.engine.now(), get = (id2) => this.store.get("meetings", id2), put2 = (id2, v) => this.store.put("meetings", id2, tidy(v));
     for (const m of s.notes.list().filter((m2) => m2.date === s.date && s.min >= m2.end)) {
       const age = s.min - m.end;
-      if (!get(m.id)?.minutes) await put(m.id, { ...m, ...get(m.id), minutes: m.minutes });
+      if (!get(m.id)?.minutes) await put2(m.id, { ...m, ...get(m.id), minutes: m.minutes });
       if (!m.notes && this.writer.on && age < LATE && this.tried !== m.id) {
         this.tried = m.id;
         try {
           const lang = "en", notes = (await this.writer.write(s.notes.prompt(m, lang), {})).trim();
-          if (notes && !get(m.id)?.notes) await put(m.id, { ...get(m.id), notes, lang });
+          if (notes && !get(m.id)?.notes) await put2(m.id, { ...get(m.id), notes, lang });
         } catch (e) {
           console.error("Meeting notes:", e.message);
         }
       }
-      if (!m.mailed && !get(m.id)?.mailed && age < LATE) await put(m.id, { ...get(m.id), mailed: { date: s.date, at: Math.floor(s.min), to: s.notes.receivers(m) } });
+      if (!m.mailed && !get(m.id)?.mailed && age < LATE) await put2(m.id, { ...get(m.id), mailed: { date: s.date, at: Math.floor(s.min), to: s.notes.receivers(m) } });
     }
   }
 };

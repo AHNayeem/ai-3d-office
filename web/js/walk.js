@@ -1,6 +1,7 @@
 // Walking through the office yourself, seen from eye height. Keys or the on-screen pad to walk, drag to look, click the floor to go there.
 import * as THREE from 'three';
 import { open, findPath, FH, DOOR, LIFT } from './plan.js';
+import { site } from './layouts.js';
 
 const EYE = 1.62, turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export class Walk {

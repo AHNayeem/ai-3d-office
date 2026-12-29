@@ -1,7 +1,7 @@
 // Stored light for one floor: how daylight and the lamps spread through the rooms, off walls, floors and furniture.
 // The floor is turned into small blocks; rays are sent through them, and every free block remembers how much light arrives and from where.
 // It runs in a worker (or in small slices on the page, if a worker is not allowed) and is used by field.js.
-export const CELL = .125, OX = -.25, OZ = -.25, NX = 292, NZ = 190, NY = 24, TOP = 23; // blocks of 12.5 cm; from TOP on it is ceiling
+export const CELL = .125, OX = -3.25, OZ = -.25, NX = 340, NZ = 190, NY = 24, TOP = 23; // blocks of 12.5 cm; from TOP on it is ceiling
 const G = 2, PX = NX / G, PZ = NZ / G, PY = NY / G, RAYS = 40, REACH = 72, PI = Math.PI;
 
 // How bright a surface with this direction is, from mean light and main direction (r, up to 1 long).

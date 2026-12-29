@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildCeiling } from './ceiling.js';
 import { isSitting } from './people.js';
 import { ROOMS, W, D, FH, LIFT, seats, open, heads, tall } from './plan.js';
+import { site, put } from './layouts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), CX = W / 2, CZ = D / 2, smooth = k => k * k * (3 - 2 * k);
 // Slow moves for the film: [floor, seconds, lens, from, to, look from, look to]. Heights count from the floor.
@@ -10,6 +11,8 @@ const SHOTS = [
   [0, 9, 30, [52, 16, 50], [34, 10, 46], [18, 2, 12], [18, 1.5, 13]], [0, 8, 34, [23.2, 1.7, 31], [23.2, 1.9, 21.5], [23.2, 1.7, 14], [23.4, 1.5, 13.6]], [0, 8, 32, [27.4, 3.4, 21.4], [20.6, 2.5, 20.4], [23.4, 1.1, 15], [23.6, 1.1, 15]],
   [0, 9, 36, [9.2, 3, 22], [9, 2.4, 9.4], [3.6, .9, 15], [3.2, .9, 9]], [0, 8, 34, [19, 3.2, 20], [18.6, 2.2, 15.4], [15.2, 1, 14.6], [14.8, 1.1, 14.2]], [0, 8, 34, [17, 3, 12], [21.8, 2, 6.2], [20.6, 1, 3], [20.4, 1.1, 1.4]], [0, 8, 34, [30.8, 2.8, 6.6], [26, 2.6, 4.4], [28.1, .9, 2.4], [28.2, .9, 2.3]], [0, 8, 34, [28.4, 3, 13.2], [34.8, 2.3, 13.4], [32, .9, 9.8], [31.6, .9, 9.6]], [0, 8, 34, [7.6, 2.8, 5.4], [3.6, 1.9, 4.2], [1, 1.1, 1.8], [.9, 1.2, 1.6]], [0, 9, 34, [29, 2.6, 22.2], [34.6, 2.3, 21.6], [32.2, .8, 17.6], [32, .8, 17.4]],
 ];
+// The same moves in another plan: each belongs to a room and goes where the room went. The coffee shop is filmed from its tables.
+const OF = ['', '', '', 'dev', 'ceo', 'cafe', 'meet', 'fin', 'it', 'lounge'], moved = (s, i) => OF[i] === 'cafe' ? [0, 8, 40, [28.9, 2.2, 21.9], [31.6, 1.9, 20], [35.8, 1.1, 18.4], [36.6, 1.1, 18.6]] : [...s.slice(0, 3), ...s.slice(3).map(([x, y, z]) => { const [a, b] = put(OF[i], x, z); return [a, y, b]; })];
 const UP = [[8, 34, [30, 9, 34], [8, 7, 32], [18, .5, 12], [16, .5, 12]], [8, 34, [22.6, 2.8, 21.8], [13.4, 2.4, 21.2], [17.9, 1, 16], [17.9, 1.1, 14.6]]];
 export const QUALITY = ['auto', 'low', 'medium', 'high', 'ultra'];
 const LEVEL = { low: [1, 0, 1024, 0, 2], medium: [1.25, 1, 2048, 1, 4], high: [1.5, 1, 2048, 1, 4], ultra: [2.25, 1, 4096, 1, 4] }; // sharpness, soft contact shade, shadow map, glow, smooth edges
@@ -21,7 +24,7 @@ export const CAMERA = {
 
   /* film */
   film(on, quiet) {
-    if (on === !!this.cine) return; if (on) { this.calm(true); this.follow = this.fly = null; this.watching = null; this.cine = { i: -1, t: 0, back: this.floor, list: [...SHOTS, ...this.org.floors.slice(1).flatMap((_, i) => (i ? UP.slice(0, 1) : UP).map(s => [i + 1, ...s]))] }; this.ctl.enabled = false; }
+    if (on === !!this.cine) return; if (on) { this.calm(true); this.follow = this.fly = null; this.watching = null; this.cine = { i: -1, t: 0, back: this.floor, list: [...SHOTS.map((s, i) => site.cut ? moved(s, i) : s), ...this.org.floors.slice(1).flatMap((_, i) => (i ? UP.slice(0, 1) : UP).map(s => [i + 1, ...s]))] }; this.ctl.enabled = false; }
     else { const b = this.cine.back; this.cine = null; this.ctl.enabled = true; this.lens(32); if (this.floor !== b) { this.go(b); this.onFloor?.(); } if (!quiet) this.home(true); } this.onMode?.();
   },
   cineStep(dt) {
@@ -32,7 +35,7 @@ export const CAMERA = {
   /* floor plan: straight from above with a long lens, so that nothing leans */
   above(on, quiet) {
     if (on === this.plan) return; if (on) { this.calm(true); if (this.walk.on) this.stroll(false); } this.plan = on; this.follow = this.fly = null; this.ctl.enableRotate = !on; this.ctl.minPolarAngle = on ? 0 : .12; this.ctl.maxDistance = on ? 320 : 100; this.lens(on ? 11 : 32);
-    if (on) { const p = this.goalPad || this.pad, w = Math.max(200, this.w - p.l - p.r), h = Math.max(200, this.h - p.t - p.b), k = Math.min(w / (W + 2.4), h / (D + 2.4)), d = this.h / k / (2 * Math.tan(this.cam.fov * Math.PI / 360)), y = this.floor * FH; this.cam.position.set(CX, y + Math.min(310, d), CZ + .01); this.ctl.target.set(CX, y, CZ); this.ctl.update(); } else if (!quiet) this.home(true); this.onMode?.();
+    if (on) { const p = this.goalPad || this.pad, w = Math.max(200, this.w - p.l - p.r), h = Math.max(200, this.h - p.t - p.b), k = Math.min(w / (site.x1 - site.x0 + 2.4), h / (D + 2.4)), d = this.h / k / (2 * Math.tan(this.cam.fov * Math.PI / 360)), y = this.floor * FH; this.cam.position.set(CX, y + Math.min(310, d), CZ + .01); this.ctl.target.set(CX, y, CZ); this.ctl.update(); } else if (!quiet) this.home(true); this.onMode?.();
   },
 
   /* walking somebody by hand */
@@ -61,8 +64,8 @@ export const CAMERA = {
   // How much of the way from the person to the camera is clear: walls, glass, shelves. 1 is all of it.
   sight(L, az = L.az) { const p = L.a.pos; return this.clear(p.x, p.z, p.x + Math.sin(az) * Math.cos(L.el) * L.dist, p.z + Math.cos(az) * Math.cos(L.el) * L.dist, L.a.floor); },
   clear(x0, z0, x1, z1, f) {
-    let best = 1; const dx = x1 - x0, dz = z1 - z0, inn = x0 > 0 && x0 < W && z0 > 0 && z0 < D, hit = (a, b, c, d) => { let t0 = 0, t1 = 1; for (const [p, v, lo, hi] of [[x0, dx, a, c], [z0, dz, b, d]]) { if (Math.abs(v) < 1e-6) { if (p < lo || p > hi) return; continue; } let u = (lo - p) / v, w = (hi - p) / v; if (u > w) [u, w] = [w, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, w); if (t0 > t1) return; } if (t0 > 0 && t0 < best) best = t0; }, m = .16;
-    for (const l of [heads[f], tall[f]]) for (const q of l || []) if (!(q[4] > 2.3)) hit(q[0] - m, q[1] - m, q[2] + m, q[3] + m); if (inn) { if (x1 < .2) best = Math.min(best, (.2 - x0) / dx); if (x1 > W - .2) best = Math.min(best, (W - .2 - x0) / dx); if (z1 < .2) best = Math.min(best, (.2 - z0) / dz); } return Math.max(.05, best);
+    let best = 1; const dx = x1 - x0, dz = z1 - z0, inn = x0 > site.x0 && x0 < site.x1 && z0 > 0 && z0 < D, hit = (a, b, c, d) => { let t0 = 0, t1 = 1; for (const [p, v, lo, hi] of [[x0, dx, a, c], [z0, dz, b, d]]) { if (Math.abs(v) < 1e-6) { if (p < lo || p > hi) return; continue; } let u = (lo - p) / v, w = (hi - p) / v; if (u > w) [u, w] = [w, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, w); if (t0 > t1) return; } if (t0 > 0 && t0 < best) best = t0; }, m = .16;
+    for (const l of [heads[f], tall[f]]) for (const q of l || []) if (!(q[4] > 2.3)) hit(q[0] - m, q[1] - m, q[2] + m, q[3] + m); if (inn) { if (x1 < site.x0 + .2) best = Math.min(best, (site.x0 + .2 - x0) / dx); if (x1 > site.x1 - .2) best = Math.min(best, (site.x1 - .2 - x0) / dx); if (z1 < .2) best = Math.min(best, (.2 - z0) / dz); } return Math.max(.05, best);
   },
   leadDrag(dx, dy) { const L = this.lead; L.az -= dx * .0055; L.el = Math.max(-.32, Math.min(1.25, L.el + dy * .0042)); L.free = 4; },
   leadZoom(k) { const L = this.lead; if (L.cam === 'orbit') L.dist = Math.max(.75, Math.min(14, L.dist * k)); else this.lens(Math.max(18, Math.min(70, this.cam.fov * k))); },

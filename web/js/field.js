@@ -2,15 +2,16 @@
 // one lookup per point on the screen, the same cost with one lamp or a hundred.
 import * as THREE from 'three';
 import { bake, CELL, OX, OZ, NX, NZ, NY } from './bake.js';
-import { ROOMS, W, D, FH } from './plan.js';
+import { ROOMS, D, FH } from './plan.js';
+import { site } from './layouts.js';
 import { hooks } from './kit.js';
 
-const RX = 73, RZ = 48, SX = NX * CELL, SZ = NZ * CELL, SY = NY * CELL;
+const RX = 85, RZ = 48, SX = NX * CELL, SZ = NZ * CELL, SY = NY * CELL;
 const empty = () => { const t = new THREE.Data3DTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, 1); t.needsUpdate = true; return t; };
 const map = new THREE.DataTexture(new Uint8Array(RX * RZ), RX, RZ, THREE.RedFormat); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
-export const F = { fDA: { value: empty() }, fDB: { value: empty() }, fLA: { value: empty() }, fLB: { value: empty() }, fRoom: { value: map }, fY: { value: 0 }, fOn: { value: 0 }, fDay: { value: 1 }, fLamp: { value: 1 }, fSky: { value: new THREE.Color(1, 1, 1) }, fOpen: { value: 1 }, fEnv: { value: 1 } };
+export const F = { fDA: { value: empty() }, fDB: { value: empty() }, fLA: { value: empty() }, fLB: { value: empty() }, fRoom: { value: map }, fY: { value: 0 }, fOn: { value: 0 }, fDay: { value: 1 }, fLamp: { value: 1 }, fSky: { value: new THREE.Color(1, 1, 1) }, fOpen: { value: 1 }, fEnv: { value: 1 }, fBox: { value: new THREE.Vector2(0, 36) } };
 const HEAD = `
-uniform highp sampler3D fDA, fDB, fLA, fLB; uniform sampler2D fRoom; uniform float fY, fOn, fDay, fLamp, fOpen, fEnv; uniform vec3 fSky;
+uniform highp sampler3D fDA, fDB, fLA, fLB; uniform sampler2D fRoom; uniform float fY, fOn, fDay, fLamp, fOpen, fEnv; uniform vec3 fSky; uniform vec2 fBox;
 float fFace(vec3 r, vec3 n) { float l = min(length(r), .98); if (l < .001) return 1.; float q = .5 + .5 * dot(r, n) / l, p = 1. + 2. * l, a = (1. - l) / (1. + l); return a + (1. - a) * (p + 1.) * pow(max(q, .0001), p); }
 `;
 const BODY = `
@@ -18,7 +19,7 @@ const BODY = `
 if (fOn > 0.) {
   vec3 fP = cameraPosition - vViewPosition * mat3(viewMatrix), fG = inverseTransformDirection(nonPerturbedNormal, viewMatrix), fN = inverseTransformDirection(normal, viewMatrix);
   vec3 q = vec3(fP.x, fP.y - fY, fP.z) + fG * .1;
-  float fIn = fOn * step(-.02, fP.x) * step(fP.x, ${W}.02) * step(-.02, fP.z) * step(fP.z, ${D}.02) * step(-.08, fP.y - fY) * step(fP.y - fY, 3.);
+  float fIn = fOn * step(fBox.x - .02, fP.x) * step(fP.x, fBox.y + .02) * step(-.02, fP.z) * step(fP.z, ${D}.02) * step(-.08, fP.y - fY) * step(fP.y - fY, 3.);
   if (fIn > 0.) {
     vec3 t = vec3((q.x - ${OX.toFixed(3)}) / ${SX.toFixed(3)}, (q.z - ${OZ.toFixed(3)}) / ${SZ.toFixed(3)}, clamp(q.y, .063, 2.8) / ${SY.toFixed(3)});
     vec4 a = texture(fDA, t), b = texture(fLA, t); vec3 day = a.rgb * a.rgb * 1.3, lamp = b.rgb * b.rgb * 2.4;
@@ -55,7 +56,7 @@ export class Field {
   }
   // Show the light of floor f; works it out first when the rooms changed (key).
   async show(root, f, key, lamps) {
-    this.floor = f; F.fY.value = f * FH; const id = f + '|' + key, got = this.done.get(f); if (got?.id === id) return this.use(got); F.fOn.value = got ? 1 : 0; if (got) this.use(got); this.want = { id, f }; if (this.busy === id) return; this.busy = id;
+    this.floor = f; F.fY.value = f * FH; F.fBox.value.set(site.x0, site.x1); const id = f + '|' + key, got = this.done.get(f); if (got?.id === id) return this.use(got); F.fOn.value = got ? 1 : 0; if (got) this.use(got); this.want = { id, f }; if (this.busy === id) return; this.busy = id;
     const v = await this.work({ id, parts: this.parts(root, f), lamps }); if (this.busy === id) this.busy = null; if (!v) return; const o = this.keep(f, id, v); if (this.floor === f) { this.use(o); this.onReady?.(f); }
   }
   // The rooms were built anew: forget the light, and what still waits in the line to be worked out.

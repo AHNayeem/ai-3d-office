@@ -42,7 +42,7 @@ export function menuUi(x) {
     const s = q?.a.who; put('stc', s ? x.chip(s.id === 'ceo' ? { id: 'ceo' } : s) : ic(G.walk)); for (const [c, n] of [['up', 'mnFwd'], ['dn', 'mnBack'], ['lf', 'mnLeft'], ['rt', 'mnRight']]) $('stick').querySelector('.' + c).setAttribute('aria-label', t(n)); $('stick').querySelector('.mid').setAttribute('aria-label', t('mnLead'));
   }
   function title() {
-    const w = view.walk, q = view.lead, o = spot(), T = x.touch(), n = q ? q.a.who.name : w.on ? !w.f && w.x > 36 && w.z > 7 && w.z < 22.8 ? t('ver') : o ? x.rn(o) : t(w.z > 22.6 && !w.f ? 'outside' : 'hall') : view.plan ? t('vwPlan') : view.floor ? x.fname(org.floors[view.floor], view.floor) : t('mnOver'), h = t(q ? q.look ? 'ldLook' : 'mnHintL' : w.on ? T ? 'mnHintWT' : 'mnHintW' : T ? 'mnHintOT' : 'mnHintO');
+    const w = view.walk, q = view.lead, o = spot(), T = x.touch(), n = q ? q.a.who.name : w.on ? !w.f && view.onDeck(w.x, w.z) ? t('ver') : o ? x.rn(o) : t(w.z > 22.6 && !w.f ? 'outside' : 'hall') : view.plan ? t('vwPlan') : view.floor ? x.fname(org.floors[view.floor], view.floor) : t('mnOver'), h = t(q ? q.look ? 'ldLook' : 'mnHintL' : w.on ? T ? 'mnHintWT' : 'mnHintW' : T ? 'mnHintOT' : 'mnHintO');
     put('here', `<b>${esc(n)}</b><span>${h}</span>`);
   }
   const north = () => { const c = view.cam.position, g = view.ctl.target, a = view.walk.on ? view.walk.yaw : Math.atan2(c.x - g.x, c.z - g.z), e = $('tools').querySelector('.nor i'); if (e) e.style.transform = `rotate(${(a * 180 / Math.PI).toFixed(0)}deg)`; };

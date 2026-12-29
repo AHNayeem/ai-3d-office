@@ -29,15 +29,26 @@ const writer = (...a) => sample(...a), follow = () => { if (!x || !state) return
 
 // Speech to text by the browser itself, where it has it (Chrome, Edge, Safari).
 function dictation() {
-  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return null; let r = null; const on = { partial() {}, final() {}, state() {} };
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return null; let r = null, live = false, fails = 0, at = 0, seen = 0, done = null; const on = { partial() {}, final() {}, state() {} };
+  const idle = reason => { live = false; r = null; on.state({ state: 'idle', reason }); done?.(); done = null; };
+  // A browser ends listening after every silence. As long as it is wanted it starts again at once, so that no word falls into the gap.
+  function open(ok, no) {
+    const q = r = new R(); let up = false, bad = ''; at = seen = Date.now(); q.lang = 'en-US'; q.continuous = q.interimResults = true; q.maxAlternatives = 5; q.onsoundstart = q.onspeechstart = () => { seen = Date.now(); };
+    q.onstart = () => { up = true; if (ok) { on.state({ state: 'listening' }); ok(); } };
+    q.onresult = e => { seen = Date.now(); let t = ''; for (let i = 0; i < e.results.length; i++) { const f = e.results[i]; if (!f.isFinal) t += f[0].transcript; else if (i >= e.resultIndex) on.final({ text: f[0].transcript.trim(), more: Array.from(f).slice(1).map(a => a.transcript.trim()) }); } if (t.trim()) on.partial({ text: t }); };
+    q.onerror = e => { bad = e.error; };
+    q.onend = () => {
+      if (r !== q) return; const refused = ['not-allowed', 'service-not-allowed'].includes(bad), fail = code => no?.(Object.assign(new Error(bad || 'failed'), { code }));
+      if (refused) { fail('not_granted'); return idle('not_granted'); } if (!live) return idle('stopped'); if (!up && no) { fail('failed'); return idle('failed'); } if (document.hidden) return idle('hidden');
+      fails = Date.now() - at < 1000 ? fails + 1 : 0; if (fails > 8) return idle('failed'); setTimeout(() => { if (live && r === q) open(); else if (!live && r === q) idle('stopped'); }, fails * 200);
+    };
+    try { q.start(); } catch (e) { bad = e.message; setTimeout(q.onend); }
+  }
+  setInterval(() => { if (live && r && !document.hidden && Date.now() - seen > 100000) { seen = Date.now(); try { r.abort(); } catch { } } }, 15000); // heard nothing at all for long, as after sleep or a changed headset: begin anew
   return {
     onPartial: f => on.partial = f, onFinal: f => on.final = f, onState: f => on.state = f,
-    start: () => new Promise((ok, no) => {
-      r = new R(); r.lang = 'en-US'; r.continuous = r.interimResults = true; r.onstart = () => { on.state({ state: 'listening' }); ok(); };
-      r.onresult = e => { let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) e.results[i].isFinal ? on.final({ text: e.results[i][0].transcript.trim() }) : t += e.results[i][0].transcript; if (t) on.partial({ text: t }); };
-      r.onerror = e => no(Object.assign(new Error(e.error), { code: ['not-allowed', 'service-not-allowed'].includes(e.error) ? 'not_granted' : 'failed' })); r.onend = () => on.state({ state: 'idle' }); r.start();
-    }),
-    stop: () => new Promise(ok => { if (!r) return ok(); const end = r.onend; r.onend = () => { end(); ok(); }; r.stop(); }),
+    start: () => new Promise((ok, no) => { if (live) return ok(); live = true; fails = 0; open(ok, no); }),
+    stop: () => new Promise(ok => { if (!r) return ok(); live = false; done = ok; try { r.stop(); } catch { idle('stopped'); } setTimeout(() => { if (done === ok) idle('stopped'); }, 1500); }),
   };
 }
 
